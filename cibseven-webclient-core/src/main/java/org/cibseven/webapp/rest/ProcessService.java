@@ -894,6 +894,8 @@ public class ProcessService extends BaseService implements InitializingBean {
 			CIBUser userAuth = (CIBUser) baseUserProvider.authenticateUser(rq);
 			bpmProvider.saveVariableInProcessInstanceId(processInstanceId, variables, userAuth);    
 			return ResponseEntity.ok("ok");
+		} catch (PermissionDeniedException e) {
+			throw e;
 		} catch (Exception e) {
 			// Controlled texts only: the catch-all also catches engine exceptions with technical messages
 			if (e instanceof NoObjectFoundException)
@@ -909,6 +911,8 @@ public class ProcessService extends BaseService implements InitializingBean {
 			CIBUser userAuth = (CIBUser) baseUserProvider.authenticateUser(rq);
 			Variable variable = bpmProvider.fetchVariableByProcessInstanceId(processInstanceId, variableName, userAuth);    
 			return ResponseEntity.ok(variable);
+		} catch (PermissionDeniedException e) {
+			throw e;
 		} catch (Exception e) {
 			if (e instanceof NoObjectFoundException)
 				return errorResponse(e, "The process instance or the variable does not exist.", HttpStatus.NOT_FOUND);
