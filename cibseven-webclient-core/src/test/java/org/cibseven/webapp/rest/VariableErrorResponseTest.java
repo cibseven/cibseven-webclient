@@ -16,6 +16,7 @@
  */
 package org.cibseven.webapp.rest;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.cibseven.webapp.auth.BaseUserProvider;
 import org.cibseven.webapp.auth.CIBUser;
 import org.cibseven.webapp.exception.NoObjectFoundException;
+import org.cibseven.webapp.exception.PermissionDeniedException;
 import org.cibseven.webapp.exception.SystemException;
 import org.cibseven.webapp.exception.ValueTooLongException;
 import org.cibseven.webapp.providers.BpmProvider;
@@ -97,6 +99,10 @@ public class VariableErrorResponseTest {
 		mvc = MockMvcBuilders.standaloneSetup(taskService, processService)
 				.addPlaceholderValue("cibseven.webclient.services.basePath", BASE)
 				.build();
+	}
+
+	private static PermissionDeniedException denied(String reason) {
+		return new PermissionDeniedException(reason, new RuntimeException(TECHNICAL));
 	}
 
 	private Task taskAssignedTo(String assignee) {
@@ -164,7 +170,46 @@ public class VariableErrorResponseTest {
 				.andExpect(content().string(not(containsString("ENGINE-03005"))));
 	}
 
+	// A refused permission is not answered here: the ExceptionConverter gives it 403 with the engine's reason (CIB7-2964)
+
+	@Test
+	void submitVariables_aRefusedPermissionPassesOnForItsStatus() throws Exception {
+		PermissionDeniedException denied = denied("demo may not update task-1");
+		when(bpmProvider.findTaskById("task-1", user)).thenReturn(taskAssignedTo("demo"));
+		doThrow(denied).when(bpmProvider).submitVariables(eq("pi-1"), anyList(), eq(user), eq("pd-1"));
+
+		assertThatThrownBy(() -> mvc.perform(post(SUBMIT).contentType(MediaType.APPLICATION_JSON).content("[]")))
+				.cause().isSameAs(denied);
+	}
+
+	@Test
+	void submitVariables_aRefusedReadOfTheTaskPassesOnForItsStatus() throws Exception {
+		PermissionDeniedException denied = denied("demo may not read task-1");
+		when(bpmProvider.findTaskById("task-1", user)).thenThrow(denied);
+
+		assertThatThrownBy(() -> mvc.perform(post(SUBMIT + "&close=true").contentType(MediaType.APPLICATION_JSON).content("[]")))
+				.cause().isSameAs(denied);
+	}
+
 	// ---------- process instance variables ----------
+
+	@Test
+	void saveVariable_aRefusedPermissionPassesOnForItsStatus() throws Exception {
+		PermissionDeniedException denied = denied("demo may not update pi-1");
+		doThrow(denied).when(bpmProvider).saveVariableInProcessInstanceId(eq("pi-1"), anyList(), eq(user));
+
+		assertThatThrownBy(() -> mvc.perform(post(BASE + "/process/pi-1/variables").contentType(MediaType.APPLICATION_JSON).content("[]")))
+				.cause().isSameAs(denied);
+	}
+
+	@Test
+	void fetchVariable_aRefusedPermissionPassesOnForItsStatus() throws Exception {
+		PermissionDeniedException denied = denied("demo may not read pi-1");
+		when(bpmProvider.fetchVariableByProcessInstanceId("pi-1", "amount", user)).thenThrow(denied);
+
+		assertThatThrownBy(() -> mvc.perform(get(BASE + "/process/pi-1/variable/amount")))
+				.cause().isSameAs(denied);
+	}
 
 	@Test
 	void saveVariable_aMissingInstanceIsA404WithAReadableText() throws Exception {

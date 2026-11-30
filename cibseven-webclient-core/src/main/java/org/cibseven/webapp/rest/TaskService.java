@@ -419,7 +419,8 @@ public class TaskService extends BaseService implements InitializingBean {
 	      return ResponseEntity.ok("ok");
 	    } catch (Exception e) {
 	      logger.info("[INFO] Exception when submiting variables in task with name=" + taskName + " and ID=" + taskId + " (" + getClass().getSimpleName() + ")", e);
-	      if (e instanceof TokenExpiredException) throw e;
+	      // A refused permission keeps the engine's reason and gets its 403 from the ExceptionConverter
+	      if (e instanceof TokenExpiredException || e instanceof PermissionDeniedException) throw e;
 	      // Controlled texts only: the catch-all also catches engine exceptions with technical messages
 	      if (e instanceof NoObjectFoundException)
 	        return errorResponse(e, "The task or its process instance no longer exists.", HttpStatus.NOT_FOUND);
