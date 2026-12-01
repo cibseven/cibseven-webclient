@@ -3,8 +3,8 @@
   <deployment>
     <dependencies>
       <module name="org.jboss.logging"/>
-      <module name="org.cibseven.bpm.cibseven-engine"/>
-      <module name="org.cibseven.bpm.dmn.cibseven-engine-dmn"/>
+      <module name="org.cibseven.bpm.cibseven-engine" optional="true"/>
+      <module name="org.cibseven.bpm.dmn.cibseven-engine-dmn" optional="true"/>
       <!-- CIB7-2858: Direct Provider runs scripts with this WAR's classloader: GraalJS, Spin and JUEL must be visible.
            GraalJS and Spin are optional so the WAR still deploys when they are absent. -->
       <module name="org.graalvm.js.js-scriptengine" services="import" optional="true"/>
