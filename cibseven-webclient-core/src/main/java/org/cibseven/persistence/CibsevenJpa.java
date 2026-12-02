@@ -25,9 +25,10 @@ package org.cibseven.persistence;
  * host's persistence unit and, quite possibly, a different database. Every webclient feature that
  * stores data shares the one persistence unit named below, and refers to these names explicitly.</p>
  *
- * <p>A host that wants those tables in a separate database can define a {@code DataSource} bean
- * named {@link #DATA_SOURCE}; without one the unit uses the application's primary
- * {@code DataSource}, which is what a standalone webclient does.</p>
+ * <p>Those tables get a separate database through {@code cibseven.webclient.persistence.datasource.*},
+ * or through a {@code DataSource} bean named {@link #DATA_SOURCE} that a host defines in code; without
+ * either the unit uses the application's primary {@code DataSource}, which is the engine database in
+ * the CIB seven distributions.</p>
  */
 public final class CibsevenJpa {
 
