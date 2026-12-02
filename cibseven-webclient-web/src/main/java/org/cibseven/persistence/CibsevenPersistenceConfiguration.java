@@ -86,9 +86,10 @@ public class CibsevenPersistenceConfiguration {
 		Assert.notEmpty(packages, "The persistence unit needs at least one CibsevenEntityPackages bean");
 		DataSource own = cibsevenDataSource.getIfAvailable();
 		// Boot's builder carries the application's spring.jpa.* settings, which are meant for the application's
-		// database: a database of the webclient's own gets a builder of its own. So does an application
-		// without a single data source, for which Boot creates no builder.
-		EntityManagerFactoryBuilder unitBuilder = own != null
+		// database: the database the properties configure gets a builder of its own. So does an application
+		// without a single data source, for which Boot creates no builder. A data source bean of the
+		// application keeps Boot's builder, as before the properties existed.
+		EntityManagerFactoryBuilder unitBuilder = StringUtils.hasText(properties.getPersistence().getDatasource().getUrl())
 			? ownBuilder()
 			: builder.getIfAvailable(CibsevenPersistenceConfiguration::ownBuilder);
 		return unitBuilder
@@ -116,10 +117,10 @@ public class CibsevenPersistenceConfiguration {
 	DataSource cibsevenDataSource(SevenWebclientProperties properties) {
 		SevenWebclientProperties.Persistence.Datasource settings = properties.getPersistence().getDatasource();
 		DataSourceBuilder<?> builder = DataSourceBuilder.create(getClass().getClassLoader()).url(settings.getUrl());
-		// Unset values are left out rather than passed as null, so the driver is still derived from the url
-		Optional.ofNullable(settings.getUsername()).ifPresent(builder::username);
-		Optional.ofNullable(settings.getPassword()).ifPresent(builder::password);
-		Optional.ofNullable(settings.getDriverClassName()).ifPresent(builder::driverClassName);
+		// Unset or empty values are left out, as spring.datasource does, so the driver is still derived from the url
+		Optional.ofNullable(settings.getUsername()).filter(StringUtils::hasText).ifPresent(builder::username);
+		Optional.ofNullable(settings.getPassword()).filter(StringUtils::hasText).ifPresent(builder::password);
+		Optional.ofNullable(settings.getDriverClassName()).filter(StringUtils::hasText).ifPresent(builder::driverClassName);
 		return builder.build();
 	}
 

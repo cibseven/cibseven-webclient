@@ -283,6 +283,36 @@ class CibsevenPersistenceConfigurationTest {
 			});
 	}
 
+	/** A data source bean of the application keeps Boot's builder, and with it the spring.jpa.* settings. */
+	@Test
+	void aDedicatedDataSourceBeanKeepsTheApplicationsJpaSettings() {
+		standalone.withUserConfiguration(HostWithDedicatedDataSource.class)
+			.withPropertyValues("spring.jpa.properties.hibernate.jdbc.time_zone=UTC")
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				assertThat(context.getBean(CibsevenJpa.ENTITY_MANAGER_FACTORY, EntityManagerFactory.class).getProperties())
+					.containsEntry("hibernate.jdbc.time_zone", "UTC");
+			});
+	}
+
+	/** A deployment template that leaves the other settings empty: they count as unset, like the url. */
+	@Test
+	void emptySettingsBesideTheUrlCountAsUnset() {
+		standalone.withPropertyValues(
+				"cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-empty;DB_CLOSE_DELAY=-1",
+				"cibseven.webclient.persistence.datasource.username=",
+				"cibseven.webclient.persistence.datasource.password=",
+				"cibseven.webclient.persistence.datasource.driver-class-name=")
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				HikariDataSource own = context.getBean(CibsevenJpa.DATA_SOURCE, HikariDataSource.class);
+				assertThat(own.getUsername()).isNull();
+				assertThat(own.getPassword()).isNull();
+				assertThat(own.getDriverClassName()).isEqualTo("org.h2.Driver");
+				assertThat(hasTable(own, "MOD_PROCESSES_DIAGRAMS")).isTrue();
+			});
+	}
+
 	/**
 	 * Without a single data source of the application, for example when it leaves
 	 * DataSourceAutoConfiguration out, Spring Boot creates no EntityManagerFactoryBuilder.
