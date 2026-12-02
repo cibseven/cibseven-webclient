@@ -60,6 +60,18 @@
 		     do NOT take effect — the fixed versions are pinned via explicit dependencyManagement
 		     entries below.
 		     ============================================================================ -->
+		<!-- Apache Tomcat (embedded, Spring Boot 4.1.3 BOM pins 11.0.27). Cumulative fixes up to 11.0.29:
+		     11.0.26: CVE-2026-76183, -86350, -78383, -77791 (Important), CVE-2026-86248, -79677,
+		     -73581 (Moderate).
+		     11.0.27: CVE-2026-103119, -101356, -101296 (Important).
+		     11.0.29 (11.0.28 was never released): CVE-2026-116600, -116830, -118028, -121649
+		     (Important), CVE-2026-95517, -118436 (Moderate).
+		     Low-severity fixes in these releases are not listed. Still open in 11.0.29 and fixed
+		     only in the unreleased 11.0.30: CVE-2026-133325 (Critical, cluster TLS-PSK with TLS 1.3;
+		     not reachable here, the embedded server uses no Tomcat clustering). Bump to 11.0.30 once
+		     released. -->
+		<version.tomcat>11.0.29</version.tomcat>
+
 		<!-- swagger-ui webjar: springdoc 3.1.0 brings 5.32.11, which bundles DOMPurify 3.4.12 ->
 		     GHSA-cg2g-xh64-v4q7 (critical), GHSA-mrv2-3pqr-j5jr (high), GHSA-55q2-fjhq-7xh7 and the
 		     other DOMPurify advisories up to 3.4.16. 5.34.1 bundles DOMPurify 3.4.17. Remove once
@@ -447,6 +459,24 @@ You may obtain a copy of the License at
 				<groupId>org.webjars</groupId>
 				<artifactId>swagger-ui</artifactId>
 				<version>${version.swagger-ui}</version>
+			</dependency>
+
+			<!-- Override the embedded Apache Tomcat that spring-boot-starter-tomcat brings (the imported
+			     Spring Boot BOM pins 11.0.27) to ${version.tomcat}. See the CVE list at version.tomcat. -->
+			<dependency>
+				<groupId>org.apache.tomcat.embed</groupId>
+				<artifactId>tomcat-embed-core</artifactId>
+				<version>${version.tomcat}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.apache.tomcat.embed</groupId>
+				<artifactId>tomcat-embed-el</artifactId>
+				<version>${version.tomcat}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.apache.tomcat.embed</groupId>
+				<artifactId>tomcat-embed-websocket</artifactId>
+				<version>${version.tomcat}</version>
 			</dependency>
 
 			<!-- Force a single ANTLR runtime version to satisfy enforcer dependency-convergence -->
