@@ -63,7 +63,7 @@ def npmReleasePackage(String packageDir, String npmrcFile) {
 pipeline {
     agent {
         kubernetes {
-            yaml BuildPodCreator.cibStandardPod(nodepool: Constants.NODEPOOL_STABLE)
+            yaml BuildPodCreator.fromScratch(this, [nodepool: Constants.NODEPOOL_STABLE])
                     .withContainerFromName(pipelineParams.mvnContainerName, pipelineParams.buildPodConfig[pipelineParams.mvnContainerName])
                     .withHelm4Container()
                     .withNode24Container()
