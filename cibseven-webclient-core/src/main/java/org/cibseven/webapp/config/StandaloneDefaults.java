@@ -49,6 +49,8 @@ public final class StandaloneDefaults {
 			Map.entry("spring.servlet.multipart.max-request-size", "1GB"),
 			// The webclient's repositories use their own persistence unit, which open-in-view does not bind
 			Map.entry("spring.jpa.open-in-view", "false"),
+			// Marks the webclient as the application itself, see SevenWebclientProperties#standalone
+			Map.entry(SevenWebclientProperties.STANDALONE, "true"),
 
 			Map.entry("springdoc.swagger-ui.path", "/swagger-ui"),
 			Map.entry("springdoc.swagger-ui.operationsSorter", "alpha"),
