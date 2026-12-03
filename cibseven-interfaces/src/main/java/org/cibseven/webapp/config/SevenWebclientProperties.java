@@ -27,6 +27,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
 import lombok.Data;
+import lombok.ToString;
 
 /**
  * All settings of the CIB seven webclient, bound from {@code cibseven.webclient.*}. This class
@@ -59,6 +60,9 @@ public class SevenWebclientProperties {
 
 	/** Prefix of the plugin settings, for {@code @ConditionalOnProperty(name = "enabled")}; disabled by default. */
 	public static final String PLUGINS_PREFIX = PREFIX + ".plugins";
+
+	/** Prefix of the webclient's own data source, read by the condition on its url before beans exist; unset by default. */
+	public static final String PERSISTENCE_DATASOURCE_PREFIX = PREFIX + ".persistence.datasource";
 
 	/** Placeholder of {@link Services#getBasePath()} for {@code @RequestMapping}. */
 	public static final String SERVICES_BASE_PATH = "${" + PREFIX + ".services.basePath:" + Services.DEFAULT_BASE_PATH + "}";
@@ -405,6 +409,29 @@ public class SevenWebclientProperties {
 		 * is created by the database scripts of the process engine.
 		 */
 		private Map<String, String> properties = new LinkedHashMap<>();
+
+		/**
+		 * A database of its own for the webclient tables. Unset, the unit uses the application's data
+		 * source (spring.datasource), which is the engine database in the CIB seven distributions.
+		 */
+		private Datasource datasource = new Datasource();
+
+		@Data
+		public static class Datasource {
+			/**
+			 * JDBC URL of the database holding the webclient tables. Setting it gives the webclient a data
+			 * source of its own, and spring.datasource stays the application's. The engine does not create
+			 * the tables in this database: they have to be created there with the database scripts.
+			 */
+			private String url;
+			/** Login user of the webclient database. */
+			private String username;
+			/** Login password of the webclient database. */
+			@ToString.Exclude
+			private String password;
+			/** Fully qualified name of the JDBC driver. Detected from the url when not set. */
+			private String driverClassName;
+		}
 
 		/**
 		 * @return the defaults described at {@link #properties}, independent of the application's

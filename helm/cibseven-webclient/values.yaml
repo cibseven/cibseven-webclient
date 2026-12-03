@@ -41,6 +41,7 @@ application:
       context-path: /seven
 
   spring:
+    # Database of the webclient tables (modeler, chat, notifications), usually the engine's
     datasource:
       url: ""
       username: ""
@@ -52,6 +53,14 @@ application:
           physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
   cibseven:
     webclient:
+      persistence:
+        # A database of their own for the webclient tables, instead of spring.datasource above.
+        # Create the tables there with the extensions SQL script, without its ACT_GE_PROPERTY
+        # statement. Empty url = unset. See the manual: Webapps / Database.
+        datasource:
+          url: ""
+          username: ""
+          password: ""
       modeler:
         enabled: false
         # Element template JSONs loaded into the modeler DB at startup (needs modeler.enabled: true).

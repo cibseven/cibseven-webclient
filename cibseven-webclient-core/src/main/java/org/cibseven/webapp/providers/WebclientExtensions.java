@@ -41,8 +41,9 @@ import lombok.extern.slf4j.Slf4j;
  * <p>
  * The tables share the database of the default engine of the main engine-rest, so its answer counts,
  * also with several engines; the others, such as those of additional engine-rest URLs, are not asked.
- * A host that gives them a database of their own ({@link CibsevenJpa#DATA_SOURCE}) leaves
- * the engine nothing to say about them, and the properties decide alone.
+ * A database of their own ({@link CibsevenJpa#DATA_SOURCE}, configured through
+ * {@code cibseven.webclient.persistence.datasource.*} or defined by a host) leaves the engine nothing
+ * to say about them, and the properties decide alone.
  * <p>
  * The answer is read at runtime, as the engine may not be reachable when the webclient starts, and
  * kept for a minute, so that the endpoints using these tables do not ask the engine on every call.
