@@ -281,12 +281,12 @@ public class VariableNameEncodingTest {
 	@NullAndEmptySource
 	@ValueSource(strings = { ".", "..", "a/b", "a\\b" })
 	void engineRestUri_rejectsASegmentThatCannotBeOne(String name) {
-		// an ApplicationException, which the webclient answers with 400 and its data as the message
+		// an ApplicationException, which the webclient answers with 400, carrying a readable sentence
 		assertThatThrownBy(() -> variableProvider.deleteVariable("task-1", name, user))
 			.isInstanceOf(InvalidPathValueException.class)
 			.isInstanceOf(ApplicationException.class)
-			.extracting(e -> ((ApplicationException) e).getData())
-			.isEqualTo(new Object[] { "Value \"" + name + "\" cannot be part of the engine URL" });
+			.hasMessage("Value \"" + name + "\" cannot be part of the engine URL")
+			.satisfies(e -> assertThat(((ApplicationException) e).getData()).isEmpty());
 		assertThat(engine.requestCount()).isZero();
 	}
 
