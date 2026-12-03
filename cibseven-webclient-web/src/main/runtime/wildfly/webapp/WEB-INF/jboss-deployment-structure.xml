@@ -5,16 +5,9 @@
       <module name="org.jboss.logging"/>
       <module name="org.cibseven.bpm.cibseven-engine" optional="true"/>
       <module name="org.cibseven.bpm.dmn.cibseven-engine-dmn" optional="true"/>
-      <!-- CIB7-2858: Direct Provider runs scripts with this WAR's classloader: GraalJS, Spin and JUEL must be visible.
-           GraalJS and Spin are optional so the WAR still deploys when they are absent. -->
-      <module name="org.graalvm.js.js-scriptengine" services="import" optional="true"/>
-      <module name="org.graalvm.js.js" services="import" optional="true"/>
-      <module name="org.graalvm.js.js-language" services="import" optional="true"/>
-      <module name="org.graalvm.regex.regex" services="import" optional="true"/>
-      <module name="org.graalvm.sdk.graal-sdk" services="import" optional="true"/>
-      <module name="org.graalvm.truffle.truffle-api" services="import" optional="true"/>
+      <!-- CIB7-2873: with the Direct Provider, scripts run with this WAR's classloader,
+       which must see Spin (the script environment does Java.type('org.cibseven.spin.Spin')) -->
       <module name="org.cibseven.spin.cibseven-spin-core" services="import" optional="true"/>
-      <module name="org.cibseven.bpm.juel.cibseven-juel" services="import"/>
       <!-- ai-agent connector module: optional so the WAR still deploys when the
            module is absent (AI disabled). Gives the modeler visibility to the
            connector's bundled /element-templates/*.json (CIB7-1445). -->
