@@ -677,8 +677,7 @@ public class ProcessProvider extends SevenProviderBase implements IProcessProvid
 	}
 
 	private Variable fetchProcessInstanceVariableImpl(String processInstanceId, String variableName, boolean deserializeValue, CIBUser user) throws SystemException  {
-		URI uri = engineRestUriBuilder(user, "process-instance", processInstanceId, "variables", variableName)
-			.queryParam("deserializeValue", deserializeValue).build(true).toUri();
+		URI uri = engineRestUri(user, Map.of("deserializeValue", deserializeValue), "process-instance", processInstanceId, "variables", variableName);
 		return doGet(uri, Variable.class, user).getBody();
 	}
 

@@ -293,6 +293,7 @@
 				"tooltip": "View historic variable"
 			},
 			"name": "Name",
+			"nameNotInUrl": "The name must not contain \"/\" or \"\\\" and must not be \".\" or \"..\".",
 			"type": "Type",
 			"value": "Value",
 			"valueSerialized": "Serialized value",

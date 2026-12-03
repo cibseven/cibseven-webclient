@@ -236,8 +236,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 
 	public Variable fetchVariableImpl(String taskId, String variableName, 
 			boolean deserializeValue, CIBUser user) throws NoObjectFoundException, SystemException {		
-		URI uri = engineRestUriBuilder(user, "task", taskId, "variables", variableName)
-			.queryParam("deserializeValue", deserializeValue).build(true).toUri();
+		URI uri = engineRestUri(user, Map.of("deserializeValue", deserializeValue), "task", taskId, "variables", variableName);
 		return doGet(uri, Variable.class, user).getBody();
 	}
 
@@ -486,8 +485,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	}
 
 	private Variable fetchVariableByProcessInstanceIdImpl(String processInstanceId, String variableName, boolean deserializeValue, CIBUser user) throws SystemException {
-		URI uri = engineRestUriBuilder(user, "process-instance", processInstanceId, "variables", variableName)
-			.queryParam("deserializeValue", deserializeValue).build(true).toUri();
+		URI uri = engineRestUri(user, Map.of("deserializeValue", deserializeValue), "process-instance", processInstanceId, "variables", variableName);
 		return doGet(uri, Variable.class, user).getBody();
 	}
 

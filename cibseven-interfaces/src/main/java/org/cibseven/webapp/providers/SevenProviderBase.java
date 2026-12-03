@@ -46,6 +46,7 @@ import org.cibseven.webapp.exception.ExistingGroupRequestException;
 import org.cibseven.webapp.exception.ExistingUserRequestException;
 import org.cibseven.webapp.exception.ExpressionEvaluationException;
 import org.cibseven.webapp.exception.InvalidAttributeValueException;
+import org.cibseven.webapp.exception.InvalidPathValueException;
 import org.cibseven.webapp.exception.InvalidUserIdException;
 import org.cibseven.webapp.exception.InvalidValueHistoryTimeToLive;
 import org.cibseven.webapp.exception.MissingVariableException;
@@ -173,19 +174,28 @@ public abstract class SevenProviderBase {
 	 * segment, so a value such as a variable name with {@code ; ? # %} or a space reaches the engine unchanged.
 	 */
 	protected URI engineRestUri(CIBUser user, String... pathSegments) {
-		return engineRestUriBuilder(user, pathSegments).build(true).toUri();
+		return engineRestUri(user, Map.of(), pathSegments);
 	}
 
 	/**
-	 * Like {@link #engineRestUri}, to add query parameters. The builder holds encoded values,
-	 * so build it with {@code build(true)} and add only parameters that need no encoding.
+	 * Like {@link #engineRestUri(CIBUser, String...)}, with {@code queryParams} as encoded query parameters.
 	 */
-	protected UriComponentsBuilder engineRestUriBuilder(CIBUser user, String... pathSegments) {
+	protected URI engineRestUri(CIBUser user, Map<String, ?> queryParams, String... pathSegments) {
+		UriComponentsBuilder builder = engineRestUriBuilder(user, pathSegments);
+		queryParams.forEach((name, value) -> builder.queryParam(UriUtils.encode(name, StandardCharsets.UTF_8),
+			UriUtils.encode(String.valueOf(value), StandardCharsets.UTF_8)));
+		return builder.build(true).toUri();
+	}
+
+	/** Holds encoded values, so it must be built with {@code build(true)}. */
+	private UriComponentsBuilder engineRestUriBuilder(CIBUser user, String... pathSegments) {
 		// pathSegment() drops empty segments, and a proxy folds "." and ".." (also as %2E): either would
-		// point the request at another endpoint, e.g. ".." at the task itself
-		if (Arrays.stream(pathSegments).anyMatch(segment -> segment == null || segment.isEmpty()
-				|| ".".equals(segment) || "..".equals(segment)))
-			throw new IllegalArgumentException("Empty or dot path segment in engine-rest URL");
+		// point the request at another endpoint, e.g. ".." at the task itself. Tomcat rejects an encoded "/" or "\"
+		for (String segment : pathSegments) {
+			if (segment == null || segment.isEmpty() || ".".equals(segment) || "..".equals(segment)
+					|| segment.contains("/") || segment.contains("\\"))
+				throw new InvalidPathValueException("Value", String.valueOf(segment));
+		}
 		UriComponents base = UriComponentsBuilder.fromUriString(getEngineRestUrl(user)).build();
 		// encode() and pathSegment() would leave ";" as it is, which engine-rest reads as a matrix parameter
 		String[] segments = Stream.concat(

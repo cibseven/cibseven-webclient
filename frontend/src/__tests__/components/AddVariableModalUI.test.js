@@ -262,6 +262,44 @@ describe('AddVariableModal.vue UI interactions', () => {
     })
   })
 
+  describe('name that cannot be part of a URL', () => {
+    it.each(['a/b', '/', 'a\\b', '.', '..'])('rejects "%s"', async (name) => {
+      await setData({ name, type: 'String', value: 'text' })
+
+      expect(wrapper.vm.isSubmitDisabled).toBe(true)
+      const input = wrapper.find('#add-var-name')
+      expect(input.classes()).toContain('is-invalid')
+      expect(input.attributes('aria-invalid')).toBe('true')
+      expect(input.attributes('aria-describedby')).toBe('add-var-name-error')
+      expect(wrapper.find('#add-var-name-error').text())
+        .toBe('The name must not contain "/" or "\\" and must not be "." or "..".')
+    })
+
+    it.each(['...', 'a.b', 'a;b', '100%', 'a b'])('accepts "%s"', async (name) => {
+      await setData({ name, type: 'String', value: 'text' })
+
+      expect(wrapper.vm.isSubmitDisabled).toBe(false)
+      expect(wrapper.find('#add-var-name').attributes('aria-invalid')).toBeUndefined()
+      expect(wrapper.find('#add-var-name-error').exists()).toBe(false)
+    })
+
+    it('leaves the name of an existing variable alone in edit mode', async () => {
+      wrapper = createWrapper({ editMode: true })
+      await setData({ name: 'a/b', type: 'String', value: 'text' })
+
+      expect(wrapper.vm.nameError).toBeNull()
+      expect(wrapper.find('#add-var-name-error').exists()).toBe(false)
+    })
+
+    it('checks a name that can still be edited in edit mode', async () => {
+      wrapper = createWrapper({ editMode: true, allowEditName: true })
+      await setData({ name: '..', type: 'String', value: 'text' })
+
+      expect(wrapper.vm.isSubmitDisabled).toBe(true)
+      expect(wrapper.find('#add-var-name-error').exists()).toBe(true)
+    })
+  })
+
   describe('valueValidationError', () => {
 
     it('debug', async () => {

@@ -293,6 +293,7 @@
 				"tooltip": "Historische Variable anzeigen"
 			},
 			"name": "Name",
+			"nameNotInUrl": "Der Name darf kein \"/\" oder \"\\\" enthalten und nicht \".\" oder \"..\" sein.",
 			"type": "Typ",
 			"value": "Wert",
 			"valueSerialized": "Serialisierter Wert",

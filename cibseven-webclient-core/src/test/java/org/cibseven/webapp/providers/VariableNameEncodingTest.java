@@ -24,6 +24,8 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import org.cibseven.webapp.auth.CIBUser;
+import org.cibseven.webapp.exception.ApplicationException;
+import org.cibseven.webapp.exception.InvalidPathValueException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -277,10 +279,27 @@ public class VariableNameEncodingTest {
 
 	@ParameterizedTest
 	@NullAndEmptySource
-	@ValueSource(strings = { ".", ".." })
-	void engineRestUri_rejectsASegmentThatWouldPointAtAnotherEndpoint(String name) {
+	@ValueSource(strings = { ".", "..", "a/b", "a\\b" })
+	void engineRestUri_rejectsASegmentThatCannotBeOne(String name) {
+		// an ApplicationException, which the webclient answers with 400 and its data as the message
 		assertThatThrownBy(() -> variableProvider.deleteVariable("task-1", name, user))
-			.isInstanceOf(IllegalArgumentException.class);
+			.isInstanceOf(InvalidPathValueException.class)
+			.isInstanceOf(ApplicationException.class)
+			.extracting(e -> ((ApplicationException) e).getData())
+			.isEqualTo(new Object[] { "Value \"" + name + "\" cannot be part of the engine URL" });
 		assertThat(engine.requestCount()).isZero();
+	}
+
+	@Test
+	void engineRestUri_encodesTheQueryParameters() {
+		VariableProvider provider = new VariableProvider() {
+			@Override
+			protected String getEngineRestUrl(CIBUser user) {
+				return "http://localhost:8080/engine-rest";
+			}
+		};
+
+		assertThat(provider.engineRestUri(user, Map.of("a b", "x&y=z+1 %"), "task", "task-1").toString())
+			.isEqualTo("http://localhost:8080/engine-rest/task/task-1?a%20b=x%26y%3Dz%2B1%20%25");
 	}
 }
