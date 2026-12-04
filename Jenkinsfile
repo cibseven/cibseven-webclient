@@ -63,7 +63,7 @@ def npmReleasePackage(String packageDir, String npmrcFile) {
 pipeline {
     agent {
         kubernetes {
-            yaml BuildPodCreator.cibStandardPod(nodepool: Constants.NODEPOOL_STABLE)
+            yaml BuildPodCreator.fromScratch(this, [nodepool: Constants.NODEPOOL_STABLE])
                     .withContainerFromName(pipelineParams.mvnContainerName, pipelineParams.buildPodConfig[pipelineParams.mvnContainerName])
                     .withHelm4Container()
                     .withNode24Container()
@@ -235,7 +235,6 @@ pipeline {
                                 [path: 'frontend/src'],
                                 [path: 'cibseven-interfaces/src/main/java'],
                                 [path: 'cibseven-webclient-core/src/main/java'],
-                                [path: 'cibseven-direct-provider/src/main/java'],
                                 [path: 'cibseven-webclient-web/src/main/java']
                             ]
                         )
@@ -453,7 +452,6 @@ pipeline {
                                 [path: 'frontend/src'],
                                 [path: 'cibseven-interfaces/src/main/java'],
                                 [path: 'cibseven-webclient-core/src/main/java'],
-                                [path: 'cibseven-direct-provider/src/main/java'],
                                 [path: 'cibseven-webclient-web/src/main/java']
                             ]
                         )

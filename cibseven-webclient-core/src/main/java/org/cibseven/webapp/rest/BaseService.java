@@ -16,19 +16,21 @@
  */
 package org.cibseven.webapp.rest;
 
-import java.util.List;
-
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.cibseven.webapp.auth.SevenResourceType;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 import org.cibseven.webapp.auth.BaseUserProvider;
 import org.cibseven.webapp.auth.CIBUser;
-import org.cibseven.webapp.auth.SevenAuthorizationUtils;
-import org.cibseven.webapp.config.SevenWebclientProperties;
+import org.cibseven.webapp.exception.AccessDeniedException;
+import org.cibseven.webapp.exception.ApplicationException;
+import org.cibseven.webapp.exception.ErrorMessage;
+import org.cibseven.webapp.exception.NoObjectFoundException;
 import org.cibseven.webapp.providers.BpmProvider;
-import org.cibseven.webapp.rest.model.Authorizations;
 
 public class BaseService {
 
@@ -38,25 +40,41 @@ public class BaseService {
 	@SuppressWarnings("rawtypes")
 	@Autowired
 	protected BaseUserProvider baseUserProvider;
-	
-	@Autowired(required = false)
-	protected SevenWebclientProperties properties = new SevenWebclientProperties();
 
 	protected CIBUser checkAuthorization(HttpServletRequest rq, boolean basicAuthAllowed) {
 		return baseUserProvider.checkAuthorization(rq, basicAuthAllowed);
 	}
 
 	/**
-	 * @deprecated Permission checks in webclient backend will be completely removed
-	 * @param user
-	 * @param type
-	 * @param permissions
+	 * An error answer in the shape the frontend reads (see {@code utils/error.js}): an {@link ErrorMessage}
+	 * typed after the cause, whose only param is the given text. Pass a text you chose, never
+	 * {@code cause.getMessage()}: engine exceptions carry technical details that are not for the user.
+	 * <p>
+	 * The cause goes to the server log instead, so production issues stay traceable: a warning with its
+	 * message every time, and its stack trace too unless it is an expected situation (the object is gone,
+	 * the user may not do this), whose stack trace is logged at debug level only.
 	 */
-	@Deprecated(since = "2.2.0")
-	public void checkPermission(CIBUser user, SevenResourceType type, List<String> permissions) {
-		if (!properties.getDeprecated().getAuthorization().isEnabled()) return;	
-		Authorizations authorizations = bpmProvider.getUserAuthorization(user);
-		// SevenAuthorizationUtils.checkPermission now throws detailed AccessDeniedException when permission check fails
-		SevenAuthorizationUtils.checkPermission(authorizations, type, permissions);
+	@SuppressWarnings("unchecked")
+	protected <T> ResponseEntity<T> errorResponse(Exception cause, String message, HttpStatus status) {
+		Logger log = LoggerFactory.getLogger(getClass());
+		if (cause instanceof NoObjectFoundException || cause instanceof AccessDeniedException) {
+			log.warn("{} ({}: {})", message, cause.getClass().getSimpleName(), causeText(cause));
+			log.debug("Stack trace of the cause", cause);
+		} else {
+			log.warn("{} ({}: {})", message, cause.getClass().getSimpleName(), causeText(cause), cause);
+		}
+		ErrorMessage body = new ErrorMessage(cause.getClass().getSimpleName(), new Object[] { message });
+		return (ResponseEntity<T>) ResponseEntity.status(status).body(body);
+	}
+
+	/**
+	 * The cause's own text: its message, followed by the values an {@link ApplicationException} names in
+	 * {@code data}.
+	 */
+	private static String causeText(Exception cause) {
+		if (cause instanceof ApplicationException ae && !ae.getData().isEmpty()) {
+			return cause.getMessage() + " " + ae.getData();
+		}
+		return cause.getMessage();
 	}
 }

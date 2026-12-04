@@ -16,6 +16,9 @@
  */
 package org.cibseven.persistence;
 
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 
 import javax.sql.DataSource;
@@ -27,18 +30,24 @@ import org.cibseven.webapp.config.SevenWebclientPropertiesAutoConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.BeanFactoryAnnotationUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.support.BeanDefinitionOverrideException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import org.springframework.orm.jpa.EntityManagerFactoryUtils;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.zaxxer.hikari.HikariDataSource;
 
 import jakarta.persistence.EntityManagerFactory;
 
@@ -137,6 +146,26 @@ class CibsevenPersistenceConfigurationTest {
 		});
 	}
 
+	/**
+	 * On the run distribution the engine shares the data source under Boot's {@code transactionManager},
+	 * and the direct provider calls it inside webclient transactions (CIB7-2712).
+	 */
+	@Test
+	void bootsTransactionManagerRunsInsideAWebclientTransaction() {
+		standalone.run(context -> {
+			PlatformTransactionManager webclient = context.getBean(CibsevenJpa.TRANSACTION_MANAGER, PlatformTransactionManager.class);
+			PlatformTransactionManager boot = context.getBean("transactionManager", PlatformTransactionManager.class);
+			EntityManagerFactory bootUnit = context.getBean("entityManagerFactory", EntityManagerFactory.class);
+			assertThat(boot).isInstanceOf(JpaTransactionManager.class);
+
+			Object result = new TransactionTemplate(webclient).execute(status -> new TransactionTemplate(boot)
+				.execute(inner -> EntityManagerFactoryUtils.getTransactionalEntityManager(bootUnit)
+					.createNativeQuery("select 1").getSingleResult()));
+
+			assertThat(result).isEqualTo(1);
+		});
+	}
+
 	/** Every feature that stores data joins this unit rather than opening one of its own. */
 	@Test
 	void featuresShareTheOneUnit() {
@@ -158,6 +187,166 @@ class CibsevenPersistenceConfigurationTest {
 				.isSameAs(context.getBean(CibsevenJpa.DATA_SOURCE, DataSource.class))
 				.isNotSameAs(context.getBean("applicationDataSource", DataSource.class));
 		});
+	}
+
+	/** Without the property nothing changes: the unit takes the application's data source. */
+	@Test
+	void withoutThePropertyTheUnitUsesTheApplicationsDataSource() {
+		standalone.run(context -> {
+			assertThat(context).doesNotHaveBean(CibsevenJpa.DATA_SOURCE);
+			assertThat(dataSourceOfTheUnit(context)).isSameAs(context.getBean("dataSource", DataSource.class));
+		});
+	}
+
+	@Test
+	void thePropertyGivesTheUnitADataSourceOfItsOwn() {
+		standalone.withPropertyValues(
+				"cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-own;DB_CLOSE_DELAY=-1",
+				"cibseven.webclient.persistence.datasource.username=webclient")
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				DataSource own = context.getBean(CibsevenJpa.DATA_SOURCE, DataSource.class);
+				DataSource application = context.getBean("dataSource", DataSource.class);
+				assertThat(dataSourceOfTheUnit(context)).isSameAs(own).isNotSameAs(application);
+
+				try (Connection connection = own.getConnection()) {
+					assertThat(connection.getMetaData().getURL()).startsWith("jdbc:h2:mem:webclient-own");
+					assertThat(connection.getMetaData().getUserName()).isEqualToIgnoringCase("webclient");
+				}
+				// The tables of the unit are in the webclient's database, not in the application's
+				assertThat(hasTable(own, "MOD_PROCESSES_DIAGRAMS")).isTrue();
+				assertThat(hasTable(application, "MOD_PROCESSES_DIAGRAMS")).isFalse();
+			});
+	}
+
+	/** Spring Boot still configures spring.datasource: the webclient's data source is no candidate by type. */
+	@Test
+	void theConfiguredDataSourceLeavesTheApplicationsOneAlone() {
+		standalone.withPropertyValues("cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-alone")
+			.run(context -> {
+				assertThat(context.getBeanNamesForType(DataSource.class))
+					.containsExactlyInAnyOrder("dataSource", CibsevenJpa.DATA_SOURCE);
+				assertThat(context.getBean(DataSource.class)).isSameAs(context.getBean("dataSource", DataSource.class));
+			});
+	}
+
+	@Test
+	void theDriverIsDerivedFromTheUrlUnlessConfigured() {
+		standalone.withPropertyValues("cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-driver")
+			.run(context -> assertThat(context.getBean(CibsevenJpa.DATA_SOURCE, HikariDataSource.class).getDriverClassName())
+				.isEqualTo("org.h2.Driver"));
+		standalone.withPropertyValues("cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-driver",
+				"cibseven.webclient.persistence.datasource.driver-class-name=" + StandInDriver.class.getName())
+			.run(context -> assertThat(context.getBean(CibsevenJpa.DATA_SOURCE, HikariDataSource.class).getDriverClassName())
+				.isEqualTo(StandInDriver.class.getName()));
+	}
+
+	/**
+	 * The property and a bean of the application both define the data source: startup stops rather than
+	 * pick one, unless the application allows bean definition overriding.
+	 */
+	@Test
+	void thePropertyAndABeanOfTheApplicationDoNotGoTogether() {
+		standalone.withUserConfiguration(HostWithDedicatedDataSource.class)
+			.withPropertyValues("cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-both")
+			.run(context -> assertThat(context).hasFailed().getFailure()
+				.isInstanceOf(BeanDefinitionOverrideException.class)
+				.hasMessageContaining(CibsevenJpa.DATA_SOURCE));
+	}
+
+	/** A deployment template that sets the url to an empty value by default changes nothing. */
+	@Test
+	void anEmptyUrlCountsAsUnset() {
+		standalone.withPropertyValues("cibseven.webclient.persistence.datasource.url=")
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				assertThat(context).doesNotHaveBean(CibsevenJpa.DATA_SOURCE);
+				assertThat(dataSourceOfTheUnit(context)).isSameAs(context.getBean("dataSource", DataSource.class));
+			});
+	}
+
+	/**
+	 * The application's spring.jpa.* settings are meant for its own database. A schema that exists only
+	 * there would break the webclient's unit if they reached it: the tables could not be created.
+	 */
+	@Test
+	void theApplicationsJpaSettingsStayAwayFromTheWebclientsDatabase() {
+		standalone.withPropertyValues(
+				"cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-jpa;DB_CLOSE_DELAY=-1",
+				"spring.jpa.properties.hibernate.default_schema=APPLICATION_ONLY")
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				assertThat(context.getBean(CibsevenJpa.ENTITY_MANAGER_FACTORY, EntityManagerFactory.class).getProperties())
+					.doesNotContainKey("hibernate.default_schema");
+				assertThat(hasTable(context.getBean(CibsevenJpa.DATA_SOURCE, DataSource.class), "MOD_PROCESSES_DIAGRAMS"))
+					.isTrue();
+			});
+	}
+
+	/** A data source bean of the application keeps Boot's builder, and with it the spring.jpa.* settings. */
+	@Test
+	void aDedicatedDataSourceBeanKeepsTheApplicationsJpaSettings() {
+		standalone.withUserConfiguration(HostWithDedicatedDataSource.class)
+			.withPropertyValues("spring.jpa.properties.hibernate.jdbc.time_zone=UTC")
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				assertThat(context.getBean(CibsevenJpa.ENTITY_MANAGER_FACTORY, EntityManagerFactory.class).getProperties())
+					.containsEntry("hibernate.jdbc.time_zone", "UTC");
+			});
+	}
+
+	/** A deployment template that leaves the other settings empty: they count as unset, like the url. */
+	@Test
+	void emptySettingsBesideTheUrlCountAsUnset() {
+		standalone.withPropertyValues(
+				"cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-empty;DB_CLOSE_DELAY=-1",
+				"cibseven.webclient.persistence.datasource.username=",
+				"cibseven.webclient.persistence.datasource.password=",
+				"cibseven.webclient.persistence.datasource.driver-class-name=")
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				HikariDataSource own = context.getBean(CibsevenJpa.DATA_SOURCE, HikariDataSource.class);
+				assertThat(own.getUsername()).isNull();
+				assertThat(own.getPassword()).isNull();
+				assertThat(own.getDriverClassName()).isEqualTo("org.h2.Driver");
+				assertThat(hasTable(own, "MOD_PROCESSES_DIAGRAMS")).isTrue();
+			});
+	}
+
+	/**
+	 * Without a single data source of the application, for example when it leaves
+	 * DataSourceAutoConfiguration out, Spring Boot creates no EntityManagerFactoryBuilder.
+	 */
+	@Test
+	void worksWhenTheApplicationHasNoDataSource() {
+		new ApplicationContextRunner()
+			.withConfiguration(AutoConfigurations.of(SevenWebclientPropertiesAutoConfiguration.class,
+				HibernateJpaAutoConfiguration.class))
+			.withPropertyValues("cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-only;DB_CLOSE_DELAY=-1",
+				"cibseven.webclient.persistence.properties.hibernate.hbm2ddl.auto=create-drop")
+			.withUserConfiguration(CibsevenPersistenceConfiguration.class, ModelerLikeFeature.class)
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				assertThat(dataSourceOfTheUnit(context)).isSameAs(context.getBean(CibsevenJpa.DATA_SOURCE, DataSource.class));
+				assertThat(hasTable(context.getBean(CibsevenJpa.DATA_SOURCE, DataSource.class), "MOD_PROCESSES_DIAGRAMS"))
+					.isTrue();
+			});
+	}
+
+	private static Object dataSourceOfTheUnit(ApplicationContext context) {
+		return context.getBean(CibsevenJpa.ENTITY_MANAGER_FACTORY, EntityManagerFactory.class)
+			.getProperties().get("jakarta.persistence.nonJtaDataSource");
+	}
+
+	private static boolean hasTable(DataSource dataSource, String table) throws SQLException {
+		try (Connection connection = dataSource.getConnection();
+				ResultSet tables = connection.getMetaData().getTables(null, null, table, null)) {
+			return tables.next();
+		}
+	}
+
+	/** A driver class of another name than the one the url leads to, to see the setting applied. */
+	public static class StandInDriver extends org.h2.Driver {
 	}
 
 	/** Stands in for the modeler, which contributes its entities like any other feature. */

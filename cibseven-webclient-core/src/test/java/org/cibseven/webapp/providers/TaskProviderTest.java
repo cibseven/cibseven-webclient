@@ -21,19 +21,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.cibseven.webapp.auth.CIBUser;
+import org.cibseven.webapp.config.WebclientJsonMapper;
 import org.cibseven.webapp.rest.model.Task;
 import org.cibseven.webapp.rest.model.TaskFiltering;
 import org.cibseven.webapp.rest.model.TaskHistory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
+import tools.jackson.databind.ObjectMapper;
+
 public class TaskProviderTest {
+
+	private static final ObjectMapper JSON = WebclientJsonMapper.plain();
 
 	private MockEngineRest engine;
 	private TaskProvider taskProvider;
@@ -127,9 +137,21 @@ public class TaskProviderTest {
 		ResponseEntity<String> response = taskProvider.getRenderedForm("task-1", new HashMap<>(), user);
 
 		assertThat(response.getBody()).isEqualTo(form);
-		// the engine's Content-Length is passed on; the re-encoded body must fit it, or the form is cut off
-		assertThat(response.getHeaders().getContentLength()).isEqualTo(response.getBody().getBytes(StandardCharsets.UTF_8).length);
 		assertThat(engine.takePath()).startsWith("/task/task-1/rendered-form");
+	}
+
+	@Test
+	void getRenderedForm_answersUtf8HtmlLikeTheDirectProvider() throws Exception {
+		// CIB7-2206: the engine's media type and Content-Length are not forwarded
+		String form = "<form><label>Begründung</label></form>";
+		engine.enqueueBytes(form.getBytes(StandardCharsets.UTF_8), "application/xhtml+xml");
+
+		ResponseEntity<String> response = taskProvider.getRenderedForm("task-1", new HashMap<>(), user);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType("text/html;charset=UTF-8"));
+		// Spring computes the length of the bytes it writes when the header is absent
+		assertThat(response.getHeaders().containsHeader(HttpHeaders.CONTENT_LENGTH)).isFalse();
 	}
 
 	@Test
@@ -153,7 +175,18 @@ public class TaskProviderTest {
 		var request = engine.take();
 		assertThat(request.getMethod()).isEqualTo("POST");
 		assertThat(request.getPath()).endsWith("/task/task-1/assignee");
-		assertThat(request.getBody().readUtf8()).isEqualTo("{ \"userId\": \"demo\" }");
+		assertThat(JSON.readTree(request.getBody().readUtf8())).isEqualTo(JSON.valueToTree(Map.of("userId", "demo")));
+	}
+
+	/** A user id with a quote cannot break out of its JSON string any more (CIB7-2806). */
+	@Test
+	void setAssignee_escapesTheUserId() throws Exception {
+		engine.enqueueJson("");
+		String userId = "demo\",\"other\":\"x";
+
+		taskProvider.setAssignee("task-1", userId, user);
+
+		assertThat(JSON.readTree(engine.take().getBody().readUtf8())).isEqualTo(JSON.valueToTree(Map.of("userId", userId)));
 	}
 
 	@Test
@@ -200,15 +233,53 @@ public class TaskProviderTest {
 		assertThat(request.getBody().readUtf8()).contains("\"userId\":null");
 	}
 
-	/**
-	 * TODO KNOWN BUG (not fixed): the unclaim path is chosen by comparing the assignee to the
-	 * string "null", so an actual null reference reaches {@code assignee.equals(...)} and throws a
-	 * {@link NullPointerException} instead of unclaiming the task. This test asserts that a null
-	 * assignee unclaims like the literal "null" does; it fails until the comparison is
-	 * null-safe.
-	 */
+	// ---------- task-local variable writes of embedded forms (CIB7-2757) ----------
+
 	@Test
-	@Disabled("KNOWN BUG: setAssignee compares assignee.equals(\"null\"), so a null reference NPEs instead of unclaiming")
+	void modifyLocalVariables_postsTheSdkBodyUnchanged() throws Exception {
+		engine.enqueueEmpty(204);
+		Map<String, Object> patch = new LinkedHashMap<>();
+		patch.put("id", "task-1");
+		patch.put("modifications", Map.of("payload", Map.of(
+			"value", "{\"a\":1}", "type", "Object",
+			"valueInfo", Map.of("objectTypeName", "java.util.HashMap", "serializationDataFormat", "application/json"))));
+		patch.put("deletions", List.of("outdated"));
+
+		taskProvider.modifyLocalVariables("task-1", patch, user);
+
+		var request = engine.take();
+		assertThat(request.getMethod()).isEqualTo("POST");
+		assertThat(request.getPath()).isEqualTo("/engine-rest/task/task-1/localVariables");
+		// the serialized value and its valueInfo reach the engine as the form sent them
+		assertThat(JSON.readTree(request.getBody().readUtf8())).isEqualTo(JSON.valueToTree(patch));
+	}
+
+	@Test
+	void putLocalVariable_putsTheValueUnderTheEncodedName() throws Exception {
+		engine.enqueueEmpty(204);
+		Map<String, Object> variable = Map.of("value", "accept", "type", "String", "varId", "my decision");
+
+		taskProvider.putLocalVariable("task-1", "my decision", variable, user);
+
+		var request = engine.take();
+		assertThat(request.getMethod()).isEqualTo("PUT");
+		assertThat(request.getPath()).isEqualTo("/engine-rest/task/task-1/localVariables/my%20decision");
+		assertThat(JSON.readTree(request.getBody().readUtf8())).isEqualTo(JSON.valueToTree(variable));
+	}
+
+	@Test
+	void deleteLocalVariable_deletesTheName() throws Exception {
+		engine.enqueueEmpty(204);
+
+		taskProvider.deleteLocalVariable("task-1", "my decision", user);
+
+		var request = engine.take();
+		assertThat(request.getMethod()).isEqualTo("DELETE");
+		assertThat(request.getPath()).isEqualTo("/engine-rest/task/task-1/localVariables/my%20decision");
+	}
+
+	/** A null reference unclaims like the literal "null" does. */
+	@Test
 	void setAssignee_unclaimsOnANullAssigneeReference() throws Exception {
 		engine.enqueueJson("");
 

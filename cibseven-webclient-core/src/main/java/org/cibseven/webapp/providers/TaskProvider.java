@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.cibseven.webapp.auth.CIBUser;
+import org.cibseven.webapp.config.WebclientJsonMapper;
 import org.cibseven.webapp.exception.SystemException;
 import org.cibseven.webapp.rest.model.CandidateGroupTaskCount;
 import org.cibseven.webapp.rest.model.IdentityLink;
@@ -45,10 +46,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -58,7 +60,7 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 
 	@Autowired private IVariableProvider variableProvider;
 
-	private final ObjectMapper objectMapper = new ObjectMapper();
+	private final ObjectMapper objectMapper = WebclientJsonMapper.plain();
 
 	@Override
 	public Collection<Task> findTasks(String filter, CIBUser user) {
@@ -124,7 +126,7 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 		try {
 			String filteredTask = objectMapper.writeValueAsString(taskUpdate);
 			doPut(url, filteredTask, user);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new SystemException(e);
 		}
 	}
@@ -149,6 +151,22 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 		return ((ResponseEntity<Map>) doGet(url, Map.class, user, false)).getBody();
 	}
 
+	@Override
+	public void modifyLocalVariables(String taskId, Map<String, Object> patch, CIBUser user) {
+		String url = getEngineRestUrl(user) + "/task/" + taskId + "/localVariables";
+		doPost(url, patch, String.class, user);
+	}
+
+	@Override
+	public void putLocalVariable(String taskId, String variableName, Map<String, Object> variable, CIBUser user) {
+		doPut(engineRestUri(user, "task", taskId, "localVariables", variableName), variable, user);
+	}
+
+	@Override
+	public void deleteLocalVariable(String taskId, String variableName, CIBUser user) {
+		doDelete(engineRestUri(user, "task", taskId, "localVariables", variableName), user);
+	}
+
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	@Override
 	public Collection<Map<String, Object>> findComments(String taskId, CIBUser user) {
@@ -158,16 +176,15 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 
 	public void setAssignee(String taskId, String assignee, CIBUser user) {
 		String url = getEngineRestUrl(user) + "/task/" + taskId;
-		String variables = "{}";
 
-		if(!assignee.equals("null")) {
-			url += "/assignee";
-			variables = "{ \"userId\": \"" + assignee + "\" }";
-		} else {
-			url += "/unclaim";
+		// the webclient signals "no assignee" with the string "null"; a null reference means the same
+		if (assignee == null || assignee.equals("null")) {
+			doPost(url + "/unclaim", "{}", String.class, user);
+			return;
 		}
-
-		doPost(url, variables, String.class, user);
+		// A map, so the user id is escaped by the serializer
+		Map<String, Object> body = Map.of("userId", assignee);
+		doPost(url + "/assignee", body, String.class, user);
 	}
 
 	@Override
@@ -222,7 +239,7 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 				enrichTasksWithVariables(tasks, variableNames, user);
 			}
 			return tasks;
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			SystemException se = new SystemException(e);
 			log.info("Exception in getTasksFiltered(...):", se);
 			throw se;
@@ -286,7 +303,7 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 				throw new NullPointerException();
 			}
 			return body.get("count").asInt();
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			SystemException se = new SystemException(e);
 			log.info("Exception in findTasksCountByFilter(...):", se);
 			throw se;
@@ -363,7 +380,7 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 	@Override
 	public ResponseEntity<String> getRenderedForm(String taskId, Map<String, Object> params, CIBUser user) {
 		String url = URLUtils.buildUrlWithParams(getEngineRestUrl(user) + "/task/" + taskId + "/rendered-form", params);
-		return doGetWithHeader(url, String.class, user, true, MediaType.ALL);
+		return renderedFormResponse(doGetWithHeader(url, String.class, user, true, MediaType.ALL));
 	}
 
 	@Override

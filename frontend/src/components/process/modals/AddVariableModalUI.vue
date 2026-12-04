@@ -35,7 +35,10 @@
           @blur="isNameFocused = false"
           :disabled="!computedAllowEditName"
           :class="{ 'is-invalid': !name && (!isNameFocused || nameFocused > 2) }"
+          :state="nameError ? false : null"
+          :aria-describedby="nameError ? 'add-var-name-error' : null"
         ></b-form-input>
+        <div v-if="nameError" id="add-var-name-error" class="invalid-feedback">{{ nameError }}</div>
       </b-form-group>
 
       <!-- Type -->
@@ -510,6 +513,16 @@ export default {
 
       return null
     },
+    // The name goes into the URL path when the variable is saved, read or deleted: Tomcat rejects an encoded
+    // "/" or "\" and browsers fold "." and ".." as dot segments
+    nameError: function() {
+      if (this.editMode && !this.allowEditName) return null
+      const name = this.name ?? ''
+      if (/[/\\]/.test(name) || name === '.' || name === '..') {
+        return this.$t('process-instance.variables.nameNotInUrl')
+      }
+      return null
+    },
     isSubmitDisabled: function() {
       if (this.disabled) {
         return true // Disable save if modal is in disabled state
@@ -517,8 +530,8 @@ export default {
       if (this.saving || this.loading) {
         return true // Disable save if already saving or loading
       }
-      if (!this.name) {
-        return true // Disable save if name is empty
+      if (!this.name || this.nameError) {
+        return true // Disable save if name is empty or cannot be part of a URL
       }
       if (this.type === 'File' && this.fileToUpload === null) {
         return true // Disable save if file is not selected

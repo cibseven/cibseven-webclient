@@ -162,6 +162,9 @@
 		"definitionVersionNotFound": "Версія визначення процесу \"{0}\" не знайдена. Використовується остання версія.",
 		"definitionNotFound": "Визначення процесу з ключем \"{processKey}\" та ID клієнта \"{tenantId}\" не знайдено.",
 		"instanceNotFound": "Екземпляр процесу з ID \"{instanceId}\" не знайдено.\nВідповідь сервера:\n{error}",
+		"instanceNotFoundNoResponse": "Екземпляр процесу з ID \"{instanceId}\" не знайдено.",
+		"instanceDefinitionNotFound": "Не вдалося завантажити визначення \"{definitionId}\" екземпляра процесу \"{instanceId}\".",
+		"instanceOfOtherProcess": "Екземпляр процесу \"{instanceId}\" належить до процесу \"{definitionKey}\" (визначення \"{definitionId}\"), а не до \"{processKey}\".",
 		"back": "Назад",
 		"incidentsCounter": "Інциденти: {0}",
 		"incidents": "Інциденти",
@@ -187,7 +190,8 @@
 		"activateInstance": "Активувати екземпляр процесу",
 		"copySuccess": "Значення скопійовано",
 		"refreshVersions": "Оновити історію версій",
-		"loadVersions": "Завантажити всі версії історії",
+		"loadAllStatistics": "Завантажити всю статистику екземплярів",
+		"loadData": "Завантажити дані",
 		"externalProcessStarted": "Процес успішно запущено",
 		"exportInstances": "Експортувати екземпляри",
 		"deleteProcessDefinition": {
@@ -249,7 +253,8 @@
 			"referenced": "Посилається",
 			"running": "Виконується",
 			"runningAndReferenced": "Запущено i посилається",
-			"unknown": "Невідомо"
+			"unknown": "Невідомо",
+			"loadFailed": "Не вдалося завантажити викликані визначення процесів"
 		},
 		"details": {
 			"instancesChain": "Кореневий процес",
@@ -288,6 +293,7 @@
 				"tooltip": "Переглянути історичну змінну"
 			},
 			"name": "Ім’я",
+			"nameNotInUrl": "Ім’я не повинно містити \"/\" або \"\\\" і не може бути \".\" або \"..\".",
 			"type": "Тип",
 			"value": "Значення",
 			"valueSerialized": "Серіалізоване значення",
@@ -343,6 +349,7 @@
 			"dueDate": "Термін",
 			"scheduleAt": "Запланувати на",
 			"invalidDateError": "Введіть коректну дату",
+			"loadFailed": "Не вдалося завантажити інциденти",
 			"retry": "Повторити спробу",
 			"editAnnotation": "Редагувати анотацію",
 			"causeIncidentProcessInstanceId": "ID екземпляра процесу-джерела",
@@ -475,7 +482,10 @@
 				"activitiesHistory": "Історія екземплярів завдань",
 				"canceledInstances": "Скасовані екземпляри активності",
 				"openSubprocess": "Показати викликаний процес",
-				"disabledSubprocess": "Визначення процесу буде отримане під час виконання"
+				"disabledSubprocess": "Визначення процесу буде отримане під час виконання",
+				"notFoundSubprocess": "Викликане визначення процесу не знайдено: його не розгорнуто, або у вас немає прав на його перегляд",
+				"currentSubprocess": "Викликане визначення процесу вже відображається",
+				"unknownSubprocess": "Не вдалося визначити викликане визначення процесу"
 			}
 		},
 		"task": {
@@ -1118,6 +1128,7 @@
 		"SystemException": "Сталася непередбачена технічна помилка. Надіслати звіт?",
 		"DoxichangeException": "Зображення для попереднього перегляду не можна завантажити. Надіслати документ для подальшого аналізу?",
 		"AccessDeniedException": "Немає доступу до ({0})",
+		"PermissionDeniedException": "У вас немає дозволу на цю дію: {0}",
 		"NoPermission": "Ви не маєте необхідних прав для виконання цієї дії.\nПотрібний дозвіл: \"{permission}\".\nПосилання з: {refPath}",
 		"EntryAlreadyExistsException": "{0} вже існує",
 		"globalAuthorizationExists": "Для ресурсу \"{0}\" вже існує авторизація GLOBAL. Змініть наявну авторизацію замість створення другої.",
@@ -1144,7 +1155,9 @@
 		"ExistingGroupRequestException": "Група вже існує",
 		"VariableModificationException": "Змінна не може бути успішно змінена. Будь ласка, оновіть сторінку та спробуйте знову.",
 		"processNotFound": "Процес з ключем \"{0}\" не знайдено",
+		"tenantNotFound": "Тенант з ID \"{0}\" не існує",
 		"notFoundInstanceId": "Екземпляр процесу з ідентифікатором \"{instanceId}\" не знайдено.\nПосилання з: {refPath}",
+		"notFoundPage": "Сторінку \"{path}\" не знайдено.",
 		"filterSaveError": "Сталася помилка під час спроби зберегти фільтр, перевірте введені дані.",
 		"passwordDoNotMatch": "Паролі не збігаються",
 		"PasswordPolicyException": "Пароль не відповідає політиці",
@@ -1153,6 +1166,8 @@
 		"InvalidValueHistoryTimeToLive": "Необхідно вказати час зберігання історії. Задайте його в моделі або налаштуйте значення за замовчуванням у движку.",
 		"DmnTransformationException": "Ресурс не може бути оновлений. Неможливо перетворити ресурс DMN.",
 		"InvalidGroupIdException": "Ідентифікатор групи містить недопустимі символи. Дозволені лише буквено-цифрові символи (a-z, A-Z, 0-9) або camunda-admin. Будь ласка, виправте запис.",
+		"UnknownEngineException": "Вибраний рушій процесів не налаштовано. Виберіть інший рушій.",
+		"EngineNotReachableException": "Не вдалося підключитися до рушія процесів. Спробуйте пізніше.",
 		"unknown": "Сталася неочікувана помилка. Будь ласка, спробуйте ще раз."
 	},
 	"searches": {
@@ -1204,6 +1219,7 @@
 	},
 	"navigation": {
 		"home": "Головна сторінка",
+		"logoText": "@:login.productName",
 		"menu": "Навігаційне меню",
 		"infoAndHelp": "Інформація та допомога"
 	},
@@ -1361,7 +1377,9 @@
 		"value": "Значення",
 		"inputs": "Вхідні дані",
 		"outputs": "Вихідні дані",
-		"decisionInstanceId": "ID екземпляра рішення"
+		"decisionInstanceId": "ID екземпляра рішення",
+		"notAvailableForTenant": "Це рішення недоступне для орендаря \"{tenantId}\".",
+		"notAvailable": "Це рішення недоступне."
 	},
 	"decision-instance": {
 		"edit": "@:commons.edit"

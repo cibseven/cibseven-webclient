@@ -58,8 +58,9 @@ const stubs = {
   }
 }
 
-function mountTaskContent({ task = { id: 't1', name: 'Prepare bank transfer', assignee: null }, mobile = true, props = {}, authorizationEnabled = false, permissions = {}, configPermissions = {} } = {}) {
+function mountTaskContent({ task = { id: 't1', name: 'Prepare bank transfer', assignee: null }, mobile = true, props = {}, authorizationEnabled = false, permissions = {}, configPermissions = {}, attachTo } = {}) {
   return mountWithDefaults(TaskContent, {
+    attachTo,
     props: { task, ...props },
     global: {
       stubs,
@@ -84,7 +85,7 @@ function createTestStore() {
         getters: { getAssigneeByTaskId: () => () => undefined },
         actions: { setSelectedAssignee: () => {} }
       },
-      user: { state: { searchUsers: [], listCandidates: [] } }
+      user: { state: { searchUsers: [], listCandidates: [], userIdMap: {} } }
     },
     mutations: { setCandidateUsers: () => {}, setSearchUsers: () => {} }
   })
@@ -107,10 +108,22 @@ describe('TaskContent - mobile task header', () => {
     expect(wrapper.find('h3').text()).toBe('Prepare bank transfer')
   })
 
-  it('should ask to go back to the task list from the clipboard button', async () => {
-    const wrapper = mountTaskContent()
+  // Mobile design: h5 title with 1rem on each side, between 45x45px icon buttons
+  it('should lay out the header as in the mobile design', () => {
+    const wrapper = mountTaskContent({ props: { hasOptions: true } })
 
-    await wrapper.find('button[aria-label="task.backToTaskList"]').trigger('click')
+    expect(wrapper.find('h3').classes()).toEqual(expect.arrayContaining(['h5', 'mx-3']))
+    for (const label of ['task.backToTaskList', 'task.options']) {
+      expect(wrapper.find(`button[aria-label="${label}"]`).attributes('style')).toContain('width: 45px')
+    }
+  })
+
+  it('should ask to go back to the task list from the back button', async () => {
+    const wrapper = mountTaskContent()
+    const backButton = wrapper.find('button[aria-label="task.backToTaskList"]')
+
+    expect(backButton.find('.mdi-chevron-left').exists()).toBe(true)
+    await backButton.trigger('click')
 
     expect(wrapper.emitted('show-task-list')).toHaveLength(1)
   })
@@ -354,6 +367,37 @@ describe('TaskContent - assigning needs permission', () => {
     wrapper.vm.claimCurrentTask()
 
     expect(setSelectedAssignee).toHaveBeenCalledWith({ taskId: 't1', assignee: 'demo' })
+  })
+})
+
+// CIB7-2779: Alt+3 calls focus() on the task title. A heading only takes the focus with a tabindex;
+// -1 lets it be focused from code while keeping it out of the Tab order.
+describe('TaskContent - task title focus', () => {
+  let wrapper
+
+  afterEach(() => {
+    wrapper?.unmount()
+  })
+
+  it.each([
+    ['mobile', true],
+    ['desktop', false],
+  ])('should move the focus to the task title on %s', (_, mobile) => {
+    wrapper = mountTaskContent({ mobile, attachTo: document.body })
+    const title = wrapper.find('h3')
+
+    title.element.focus()
+
+    expect(document.activeElement).toBe(title.element)
+    expect(title.attributes('tabindex')).toBe('-1')
+  })
+
+  it('should focus the title of the newly opened task on desktop', async () => {
+    wrapper = mountTaskContent({ mobile: false, attachTo: document.body })
+
+    await wrapper.setProps({ task: { id: 't2', name: 'Approve invoice', assignee: null } })
+
+    expect(document.activeElement).toBe(wrapper.find('h3').element)
   })
 })
 

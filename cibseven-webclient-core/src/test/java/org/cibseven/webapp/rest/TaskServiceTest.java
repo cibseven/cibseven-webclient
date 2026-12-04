@@ -27,8 +27,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -37,7 +39,11 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.cibseven.webapp.auth.CIBUser;
+import org.cibseven.webapp.config.EngineRestSource;
+import org.cibseven.webapp.exception.EngineNotReachableException;
+import org.cibseven.webapp.exception.PermissionDeniedException;
 import org.cibseven.webapp.exception.SystemException;
+import org.cibseven.webapp.exception.UnknownEngineException;
 import org.cibseven.webapp.providers.BpmProvider;
 import org.cibseven.webapp.rest.model.IdentityLink;
 import org.cibseven.webapp.rest.model.Task;
@@ -54,6 +60,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -76,7 +84,6 @@ public class TaskServiceTest {
 		taskService = new TaskService();
 		ReflectionTestUtils.setField(taskService, "bpmProvider", bpmProvider);
 		ReflectionTestUtils.setField(taskService, "baseUserProvider", baseUserProvider);
-		taskService.properties.getDeprecated().getAuthorization().setEnabled(false);
 		user = new CIBUser("demo");
 	}
 
@@ -231,6 +238,38 @@ public class TaskServiceTest {
 	}
 
 	@Test
+	void getDeployedForm_passesEngineErrorsOnUnwrapped() {
+		EngineNotReachableException unreachable = new EngineNotReachableException(new ConnectException("Connection refused"));
+		when(bpmProvider.getDeployedForm("task-1", user)).thenThrow(unreachable);
+
+		assertThatThrownBy(() -> taskService.getDeployedForm("task-1", Locale.ENGLISH, user)).isSameAs(unreachable);
+
+		UnknownEngineException unknown = new UnknownEngineException();
+		when(bpmProvider.getDeployedForm("task-2", user)).thenThrow(unknown);
+
+		assertThatThrownBy(() -> taskService.getDeployedForm("task-2", Locale.ENGLISH, user)).isSameAs(unknown);
+	}
+
+	@Test
+	void getDeployedForm_passesARefusedPermissionOnForItsStatus() {
+		PermissionDeniedException denied = new PermissionDeniedException("no READ on the task", new RuntimeException());
+		when(bpmProvider.getDeployedForm("task-1", user)).thenThrow(denied);
+
+		assertThatThrownBy(() -> taskService.getDeployedForm("task-1", Locale.ENGLISH, user)).isSameAs(denied);
+	}
+
+	@Test
+	void uploadVariableFileData_passesARefusedPermissionOnForItsStatus() {
+		HttpServletRequest request = mock(HttpServletRequest.class);
+		when(baseUserProvider.authenticateUser(request)).thenReturn(user);
+		MultipartFile file = new MockMultipartFile("data", "a.txt", "text/plain", "x".getBytes(StandardCharsets.UTF_8));
+		PermissionDeniedException denied = new PermissionDeniedException("no UPDATE on the task", new RuntimeException());
+		org.mockito.Mockito.doThrow(denied).when(bpmProvider).uploadVariableFileData("task-1", "doc", file, "File", user);
+
+		assertThatThrownBy(() -> taskService.uploadVariableFileData("task-1", "doc", file, "File", request)).isSameAs(denied);
+	}
+
+	@Test
 	void getDeployedForm_answers204WhenTheFormIsEmpty() {
 		when(bpmProvider.getDeployedForm("task-1", user)).thenReturn(ResponseEntity.ok(new byte[0]));
 
@@ -326,5 +365,52 @@ public class TaskServiceTest {
 		assertThat(response.getBody()).isEqualTo(html);
 		assertThat(response.getHeaders().getFirst("Content-Type")).isEqualTo("text/html; charset=UTF-8");
 		processApp.verify();
+	}
+
+	@Test
+	void proxyFormContent_fetchesTheFormFromTheConfiguredServerOfAnAdditionalEngine() {
+		CustomRestTemplate restTemplate = new CustomRestTemplate();
+		ReflectionTestUtils.setField(taskService, "restTemplate", restTemplate);
+		EngineRestSource additional = new EngineRestSource();
+		additional.setUrl("http://other-app/");
+		additional.setPath("/engine-rest");
+		taskService.properties.getEngineRest().getAdditionalEngineRest().add(additional);
+		user.setEngine("http://other-app|/engine-rest|default");
+		when(bpmProvider.form("task-1", user)).thenReturn(new TaskForm("embedded:app:forms/review.html", "/invoice", null));
+		MockRestServiceServer otherApp = MockRestServiceServer.bindTo(restTemplate).build();
+		otherApp.expect(requestTo("http://other-app/invoice/forms/review.html"))
+			.andRespond(withSuccess("<form></form>", MediaType.TEXT_HTML));
+
+		assertThat(taskService.proxyFormContent("task-1", false, user).getBody()).isEqualTo("<form></form>");
+		otherApp.verify();
+	}
+
+	@Test
+	void proxyFormContent_reportsAnUnreachableServerWithoutItsUrl() {
+		CustomRestTemplate restTemplate = new CustomRestTemplate();
+		ReflectionTestUtils.setField(taskService, "restTemplate", restTemplate);
+		taskService.properties.getEngineRest().setUrl("http://process-app/");
+		when(bpmProvider.form("task-1", user)).thenReturn(new TaskForm("embedded:app:forms/review.html", "/invoice", null));
+		MockRestServiceServer processApp = MockRestServiceServer.bindTo(restTemplate).build();
+		processApp.expect(requestTo("http://process-app/invoice/forms/review.html"))
+			.andRespond(withException(new ConnectException("Connection refused")));
+
+		assertThatThrownBy(() -> taskService.proxyFormContent("task-1", false, user))
+			.isInstanceOf(EngineNotReachableException.class)
+			.hasMessage("The process engine could not be reached");
+		processApp.verify();
+	}
+
+	@Test
+	void proxyFormContent_doesNotFetchFromAnUnconfiguredServerNamedInTheEngineId() {
+		CustomRestTemplate restTemplate = new CustomRestTemplate();
+		ReflectionTestUtils.setField(taskService, "restTemplate", restTemplate);
+		user.setEngine("http://unknown.example:8080|/engine-rest|default");
+		when(bpmProvider.form("task-1", user)).thenReturn(new TaskForm("embedded:app:forms/review.html", "/invoice", null));
+		MockRestServiceServer anyHost = MockRestServiceServer.bindTo(restTemplate).build();
+
+		assertThatThrownBy(() -> taskService.proxyFormContent("task-1", false, user))
+			.isInstanceOf(UnknownEngineException.class);
+		anyHost.verify();
 	}
 }

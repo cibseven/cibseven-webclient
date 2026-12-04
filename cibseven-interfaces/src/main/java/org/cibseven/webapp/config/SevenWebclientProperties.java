@@ -27,6 +27,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
 import lombok.Data;
+import lombok.ToString;
 
 /**
  * All settings of the CIB seven webclient, bound from {@code cibseven.webclient.*}. This class
@@ -60,6 +61,9 @@ public class SevenWebclientProperties {
 	/** Prefix of the plugin settings, for {@code @ConditionalOnProperty(name = "enabled")}; disabled by default. */
 	public static final String PLUGINS_PREFIX = PREFIX + ".plugins";
 
+	/** Prefix of the webclient's own data source, read by the condition on its url before beans exist; unset by default. */
+	public static final String PERSISTENCE_DATASOURCE_PREFIX = PREFIX + ".persistence.datasource";
+
 	/** Placeholder of {@link Services#getBasePath()} for {@code @RequestMapping}. */
 	public static final String SERVICES_BASE_PATH = "${" + PREFIX + ".services.basePath:" + Services.DEFAULT_BASE_PATH + "}";
 
@@ -82,7 +86,7 @@ public class SevenWebclientProperties {
 	/**
 	 * History level reported to the frontend when the engine does not expose its configuration,
 	 * i.e. engine-rest versions before 2.2.0 (audit, full, activity, none). Newer engines report
-	 * their own history level.
+	 * their own history level. Defaults to {@code audit}, the engine default.
 	 */
 	private String historyLevel = EngineConfiguration.DEFAULT_HISTORY_LEVEL;
 
@@ -135,9 +139,6 @@ public class SevenWebclientProperties {
 
 	/** JPA persistence unit holding the webclient's own tables. */
 	private Persistence persistence = new Persistence();
-
-	/** Behavior that is deprecated and will be removed. */
-	private DeprecatedFeatures deprecated = new DeprecatedFeatures();
 
 	/** Compatibility with engines before 2.2.0. */
 	private LegacyFeatures legacy = new LegacyFeatures();
@@ -410,6 +411,29 @@ public class SevenWebclientProperties {
 		private Map<String, String> properties = new LinkedHashMap<>();
 
 		/**
+		 * A database of its own for the webclient tables. Unset, the unit uses the application's data
+		 * source (spring.datasource), which is the engine database in the CIB seven distributions.
+		 */
+		private Datasource datasource = new Datasource();
+
+		@Data
+		public static class Datasource {
+			/**
+			 * JDBC URL of the database holding the webclient tables. Setting it gives the webclient a data
+			 * source of its own, and spring.datasource stays the application's. The engine does not create
+			 * the tables in this database: they have to be created there with the database scripts.
+			 */
+			private String url;
+			/** Login user of the webclient database. */
+			private String username;
+			/** Login password of the webclient database. */
+			@ToString.Exclude
+			private String password;
+			/** Fully qualified name of the JDBC driver. Detected from the url when not set. */
+			private String driverClassName;
+		}
+
+		/**
 		 * @return the defaults described at {@link #properties}, independent of the application's
 		 *         global spring.jpa.* settings, overridden by the configured {@link #properties}
 		 */
@@ -443,21 +467,6 @@ public class SevenWebclientProperties {
 	}
 
 	@Data
-	public static class DeprecatedFeatures {
-		/** Permission checks in the webclient backend. */
-		private BackendAuthorization authorization = new BackendAuthorization();
-
-		@Data
-		public static class BackendAuthorization {
-			/**
-			 * Check permissions for some use cases in the webclient backend as well, the behavior
-			 * until 2.2.0. Since then the engine checks them. Will be removed.
-			 */
-			private boolean enabled = false;
-		}
-	}
-
-	@Data
 	public static class LegacyFeatures {
 		/** Authorization reported to the frontend. */
 		private FrontendAuthorization authorization = new FrontendAuthorization();
@@ -486,23 +495,11 @@ public class SevenWebclientProperties {
 			public static class Jackson {
 				/** Parsing of requests. */
 				private Parser parser = new Parser();
-				/** Serialization of responses. */
-				private Serialization serialization = new Serialization();
 
 				@Data
 				public static class Parser {
 					/** Maximum length in characters of a single JSON string value. */
 					private int maxSize = 20_000_000;
-				}
-
-				@Data
-				public static class Serialization {
-					/**
-					 * Deprecated interim opt-out, removed with the Jackson 3 migration: serializes
-					 * java.util.Date as epoch millis and java.time types as numeric arrays again.
-					 * Prefer adapting the consumer or annotating the field with @JsonFormat.
-					 */
-					private boolean writeDatesAsTimestamps = false;
 				}
 			}
 		}

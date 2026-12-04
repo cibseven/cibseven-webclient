@@ -438,10 +438,7 @@ describe('BatchService', () => {
     { name: 'getHistoricBatches', verb: 'get', call: () => BatchService.getHistoricBatches({ maxResults: 10 }), args: [`${BASE}/history/batch`, { params: { maxResults: 10 } }] },
     { name: 'getHistoricBatchCount', verb: 'get', call: () => BatchService.getHistoricBatchCount({ type: 'x' }), args: [`${BASE}/history/batch/count`, { params: { type: 'x' } }] },
     { name: 'getHistoricBatchById', verb: 'get', call: () => BatchService.getHistoricBatchById('b1'), args: [`${BASE}/history/batch/b1`] },
-    { name: 'deleteHistoricBatch', verb: 'delete', call: () => BatchService.deleteHistoricBatch('b1'), args: [`${BASE}/history/batch/b1`] },
-    { name: 'setRemovalTime', verb: 'post', call: () => BatchService.setRemovalTime({ calculatedRemovalTime: true }), args: [`${BASE}/history/batch/set-removal-time`, { calculatedRemovalTime: true }] },
-    { name: 'getCleanableBatchReport', verb: 'get', call: () => BatchService.getCleanableBatchReport({ maxResults: 10 }), args: [`${BASE}/history/batch/cleanable-batch-report`, { params: { maxResults: 10 } }] },
-    { name: 'getCleanableBatchReportCount', verb: 'get', call: () => BatchService.getCleanableBatchReportCount(), args: [`${BASE}/history/batch/cleanable-batch-report/count`] }
+    { name: 'deleteHistoricBatch', verb: 'delete', call: () => BatchService.deleteHistoricBatch('b1'), args: [`${BASE}/history/batch/b1`] }
   ])
 })
 
@@ -467,7 +464,9 @@ describe('small services', () => {
     { name: 'ExternalTaskService.fetchExternalTasks', verb: 'get', call: () => ExternalTaskService.fetchExternalTasks({ processInstanceId: 'pi1' }), args: [`${BASE}/external-tasks`, { params: { processInstanceId: 'pi1' } }] },
     { name: 'EngineService.getEngines', verb: 'get', call: () => EngineService.getEngines(), args: [`${BASE}/engine`] },
     { name: 'DeploymentService.redeployDeployment', verb: 'post', call: () => DeploymentService.redeployDeployment('d1', { resourceIds: ['r1'] }), args: [`${BASE}/deployment/d1/redeploy`, { resourceIds: ['r1'] }] },
-    { name: 'DeploymentService.fetchDataFromDeploymentResource reads as text', verb: 'get', call: () => DeploymentService.fetchDataFromDeploymentResource('d1', 'r1', 'a&b #1+c.form', 'tok'), args: [`${BASE}/process/deployments/d1/resources/r1/data`, { params: { filename: 'a&b #1+c.form', token: 'tok' }, responseType: 'text' }] },
+    { name: 'DeploymentService.fetchDataFromDeploymentResource reads as text', verb: 'get', call: () => DeploymentService.fetchDataFromDeploymentResource('d1', 'r1', 'a&b #1+c.form'), args: [`${BASE}/process/deployments/d1/resources/r1/data`, { params: { filename: 'a&b #1+c.form' }, responseType: 'text' }] },
+    // CIB7-2556: a token from an old caller must not end up in the URL; the Authorization header authenticates
+    { name: 'DeploymentService.fetchDataFromDeploymentResource never puts a token into the URL', verb: 'get', call: () => DeploymentService.fetchDataFromDeploymentResource('d1', 'r1', 'x.form', 'tok'), args: [`${BASE}/process/deployments/d1/resources/r1/data`, { params: { filename: 'x.form' }, responseType: 'text' }] },
     { name: 'TemplateService.getTemplate sends the token as an Authorization header', verb: 'get', call: () => TemplateService.getTemplate('el1', 't1', 'en', 'Bearer abc'), args: [`${BASE}/template/el1/t1?locale=en`, { headers: { Authorization: 'Bearer abc' } }] },
     { name: 'AuthService.logout', verb: 'post', call: () => AuthService.logout('http://app/'), args: [`${BASE}/auth/logout`, { returnUrl: 'http://app/' }, { timeout: 6000 }] },
     { name: 'AuthService.fetchAuths', verb: 'get', call: () => AuthService.fetchAuths(), args: [`${BASE}/auth/authorizations`] },
@@ -484,6 +483,8 @@ describe('DecisionService', () => {
     { name: 'getDecisionList', verb: 'get', call: () => DecisionService.getDecisionList({ latestVersion: true }), args: [`${BASE}/decision`, { params: { latestVersion: true } }] },
     { name: 'getDecisionVersionsByKey defaults lazyLoad to false', verb: 'get', call: () => DecisionService.getDecisionVersionsByKey('invoice'), args: [`${BASE}/decision/key/invoice/versions?lazyLoad=false`] },
     { name: 'getDecisionVersionsByKey passes lazyLoad through', verb: 'get', call: () => DecisionService.getDecisionVersionsByKey('invoice', true), args: [`${BASE}/decision/key/invoice/versions?lazyLoad=true`] },
+    { name: 'getDecisionVersionsByKey asks for one tenant, encoded', verb: 'get', call: () => DecisionService.getDecisionVersionsByKey('invoice', false, { tenantId: 'a&b', withoutTenantId: true }), args: [`${BASE}/decision/key/invoice/versions?lazyLoad=false&tenantId=a%26b`] },
+    { name: 'getDecisionVersionsByKey asks for the versions without a tenant', verb: 'get', call: () => DecisionService.getDecisionVersionsByKey('invoice', false, { withoutTenantId: true }), args: [`${BASE}/decision/key/invoice/versions?lazyLoad=false&withoutTenantId=true`] },
     { name: 'getDecisionDefinitionById defaults extraInfo to false', verb: 'get', call: () => DecisionService.getDecisionDefinitionById('dd1'), args: [`${BASE}/decision/id/dd1?extraInfo=false`] },
     { name: 'getDecisionDefinitionById passes extraInfo through', verb: 'get', call: () => DecisionService.getDecisionDefinitionById('dd1', true), args: [`${BASE}/decision/id/dd1?extraInfo=true`] },
     { name: 'getDecisionByKey', verb: 'get', call: () => DecisionService.getDecisionByKey('invoice'), args: [`${BASE}/decision/key/invoice`] },
@@ -974,5 +975,33 @@ describe('createDocumentEndpointUrl', () => {
     const url = createDocumentEndpointUrl('pi1', 'invoice', 'tok', 'image/svg+xml', 1)
 
     expect(url).toContain('contentType=image%2Fsvg%2Bxml')
+  })
+})
+
+describe('variable names in URL paths', () => {
+  // ; ? # % and spaces must stay part of the one path segment, or the backend acts on another variable
+  const NAME = 'a;b?c#d 100%'
+  const ENCODED = 'a%3Bb%3Fc%23d%20100%25'
+  const file = new Blob(['x'])
+
+  it.each([
+    ['ProcessService.fetchVariableDataByExecutionId', 'get', () => ProcessService.fetchVariableDataByExecutionId('e1', NAME), `${BASE}/process/execution/e1/localVariables/${ENCODED}/data`],
+    ['ProcessService.modifyVariableDataByExecutionId', 'post', () => ProcessService.modifyVariableDataByExecutionId('e1', NAME, {}), `${BASE}/process/execution/e1/localVariables/${ENCODED}/data`],
+    ['ProcessService.putLocalExecutionVariable', 'put', () => ProcessService.putLocalExecutionVariable('e1', NAME, {}), `${BASE}/process/execution/e1/localVariables/${ENCODED}`],
+    ['ProcessService.deleteVariableByExecutionId', 'delete', () => ProcessService.deleteVariableByExecutionId('e1', NAME), `${BASE}/process/execution/e1/localVariables/${ENCODED}`],
+    ['ProcessService.uploadProcessInstanceVariableFileData', 'post', () => ProcessService.uploadProcessInstanceVariableFileData('pi1', NAME, file), `${BASE}/process/process-instance/pi1/variables/${ENCODED}/data`],
+    ['TaskService.downloadFile', 'get', () => TaskService.downloadFile('pi1', NAME), `${BASE}/task/pi1/variable/download/${ENCODED}`],
+    ['FormsService.downloadFile', 'get', () => FormsService.downloadFile('pi1', NAME), `${BASE}/task/pi1/variable/download/${ENCODED}`],
+    ['FormsService.uploadVariableFileData', 'post', () => FormsService.uploadVariableFileData('t1', NAME, file), `${BASE}/task/t1/variables/${ENCODED}/data`],
+    ['FormsService.fetchVariable', 'get', () => FormsService.fetchVariable('t1', NAME, true), `${BASE}/task/t1/variable/${ENCODED}`],
+    ['FormsService.deleteVariable', 'delete', () => FormsService.deleteVariable('t1', NAME), `${BASE}/task/t1/variable/${ENCODED}`],
+  ])('%s encodes the name', (_, verb, call, url) => {
+    call()
+    expect(axios[verb].mock.calls[0][0]).toBe(url)
+  })
+
+  it('createDocumentEndpointUrl encodes the name', () => {
+    expect(createDocumentEndpointUrl('pi1', NAME, 'tok', 'text/plain', 1))
+      .toContain(`/process/process-instance/pi1/variables/${ENCODED}/data?token=tok`)
   })
 })

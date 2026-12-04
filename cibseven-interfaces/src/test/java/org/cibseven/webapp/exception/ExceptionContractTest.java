@@ -17,18 +17,16 @@
 package org.cibseven.webapp.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
-import org.junit.jupiter.api.Disabled;
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 /**
- * The webclient has two exception families and they behave very differently.
- * <p>
- * {@link SystemException} extends {@link RuntimeException} properly, so its message and cause
- * survive. {@link ApplicationException} does not - see
- * {@link #applicationExceptionSubclassesShouldKeepTheirMessageAndCause()}, which is disabled
- * because it describes the behaviour the family should have and fails today - and everything
- * derived from it is affected. The difference decides what a caller can log.
+ * The webclient has two exception families, {@link SystemException} and {@link ApplicationException}.
+ * Both pass their message and cause on to {@link RuntimeException}, so a caller can log them;
+ * an {@link ApplicationException} additionally names the values it is about in {@code getData()}.
  */
 public class ExceptionContractTest {
 
@@ -62,20 +60,9 @@ public class ExceptionContractTest {
 		assertThat(exception.getCause()).isSameAs(cause);
 	}
 
-	// ---------- ApplicationException: loses both ----------
+	// ---------- ApplicationException ----------
 
-	/**
-	 * TODO KNOWN BUG (not fixed): {@link ApplicationException} declares only
-	 * {@code ApplicationException(Object... data)} and never calls {@code super(message)}, so every
-	 * constructor of every subclass resolves to that varargs constructor. The arguments are stashed
-	 * in {@code data} and {@link RuntimeException}'s own message and cause are left unset. Anything
-	 * that logs or serialises one of these exceptions - which is what the REST error handlers do -
-	 * sees nothing at all, and the cause chain is broken for stack traces. This test states the
-	 * contract the family should honour; it fails until {@code ApplicationException} forwards the
-	 * message and cause to {@code RuntimeException}.
-	 */
 	@Test
-	@Disabled("KNOWN BUG: ApplicationException never calls super(message), so getMessage()/getCause() are null for every subclass")
 	void applicationExceptionSubclassesShouldKeepTheirMessageAndCause() {
 		SystemException cause = new SystemException("variable 'amount' does not exist");
 
@@ -88,15 +75,63 @@ public class ExceptionContractTest {
 	}
 
 	@Test
-	void everyApplicationExceptionSubclassCollectsItsArgumentsInData() {
-		// what each subclass was built with is reachable through getData() - and today only there
-		assertThat(new OptimisticLockingException(new IllegalStateException("clash")).getData())
-			.hasSize(2).startsWith("Entity was updated by another transaction concurrently.");
-		assertThat(new UnknownResourceTypeException(99).getData()).containsExactly(99);
-		assertThat(new ExistingElementTemplateException("dup").getData()).containsExactly("dup");
-		assertThat(new NoObjectFoundException("gone").getData()).containsExactly("gone");
-		assertThat(new NoObjectFoundException(new IllegalStateException("boom")).getData())
-			.hasSize(2).startsWith("The object could not be found!");
+	void applicationExceptionToleratesANullMessageAndNullData() {
+		NoObjectFoundException fromNull = new NoObjectFoundException((String) null);
+		ApplicationException fromNothing = new ApplicationException(null, (Map<String, Object>) null) {
+			private static final long serialVersionUID = 1L;
+		};
+
+		assertThat(fromNull.getMessage()).isEqualTo("An application error occurred");
+		assertThat(fromNull.getData()).isEmpty();
+		assertThat(fromNothing.getMessage()).isEqualTo("An application error occurred");
+		assertThat(fromNothing.getData()).isNotNull().isEmpty();
+	}
+
+	@Test
+	void everyConstructorLeavesDataSet() {
+		IllegalStateException cause = new IllegalStateException("clash");
+
+		// the (message, cause) constructor has no data of its own, and still leaves no null behind
+		assertThat(new OptimisticLockingException(cause).getData()).isNotNull().isEmpty();
+		assertThat(new NoObjectFoundException(cause).getData()).isNotNull().isEmpty();
+		assertThat(new ApplicationException("with data", cause, Map.of("id", "7")) {
+			private static final long serialVersionUID = 1L;
+		}.getData()).containsExactly(entry("id", "7"));
+	}
+
+	@Test
+	void everyApplicationExceptionSubclassNamesTheValuesItIsAbout() {
+		assertThat(new UnknownResourceTypeException(99).getData())
+			.containsExactly(entry(UnknownResourceTypeException.RESOURCE_TYPE, 99));
+		assertThat(new ExistingElementTemplateException("dup").getData())
+			.containsExactly(entry(ExistingElementTemplateException.TEMPLATE_ID, "dup"));
+		assertThat(new ExistingFormIdException("invoice-form").getData())
+			.containsExactly(entry(ExistingFormIdException.FORM_ID, "invoice-form"));
+		assertThat(new ExistingProcessKeyException("invoice").getData())
+			.containsExactly(entry(ExistingProcessKeyException.PROCESS_KEY, "invoice"));
+		assertThat(new InvalidFolderException("name", "empty").getData())
+			.containsExactly(entry(InvalidFolderException.FIELD, "name"), entry(InvalidFolderException.REASON, "empty"));
+		assertThat(new ValueTooLongException("description", 255).getData())
+			.containsExactly(entry(ValueTooLongException.FIELD, "description"), entry(ValueTooLongException.LIMIT, 255));
+	}
+
+	@Test
+	void anIdThatIsNotThereYetIsStillReported() {
+		// e.g. new ExistingFormIdException(entity.getFormId()) with a form that has no id yet
+		assertThat(new ExistingFormIdException(null).getData()).containsEntry(ExistingFormIdException.FORM_ID, null);
+		assertThat(new ExistingProcessKeyException(null).getData()).containsEntry(ExistingProcessKeyException.PROCESS_KEY, null);
+		assertThat(new ExistingElementTemplateException(null).getData()).containsEntry(ExistingElementTemplateException.TEMPLATE_ID, null);
+	}
+
+	@Test
+	void exceptionsThatCarryATextKeepItInTheirMessage() {
+		InvalidPathValueException invalidPath = new InvalidPathValueException("Tenant ID", "a/b");
+
+		assertThat(invalidPath.getMessage()).isEqualTo("Tenant ID \"a/b\" cannot be part of the engine URL");
+		assertThat(invalidPath.getData()).isEmpty();
+		assertThat(new FeatureDisabledException("modeler").getMessage()).isEqualTo("modeler");
+		assertThat(new UnknownEngineException().getMessage()).isEqualTo("The requested process engine is not configured");
+		assertThat(new NoObjectFoundException("gone").getData()).isEmpty();
 	}
 
 	@Test
@@ -107,10 +142,25 @@ public class ExceptionContractTest {
 	}
 
 	@Test
-	void applicationExceptionKeepsEveryArgumentItWasGiven() {
-		NoObjectFoundException exception = new NoObjectFoundException("a", new IllegalStateException("b"));
+	void applicationExceptionKeepsMessageAndCauseOfTheMessageAndCauseConstructor() {
+		IllegalStateException cause = new IllegalStateException("b");
 
-		// the (message, cause) constructor also funnels both into data
-		assertThat(exception.getData()).hasSize(2);
+		NoObjectFoundException exception = new NoObjectFoundException("a", cause);
+
+		assertThat(exception.getMessage()).isEqualTo("a");
+		assertThat(exception.getCause()).isSameAs(cause);
+	}
+
+	@Test
+	void valuesInDataAreNotTakenForACause() {
+		InvalidFolderException invalidFolder = new InvalidFolderException("name", "empty");
+		ValueTooLongException tooLong = new ValueTooLongException("description", 255);
+
+		assertThat(invalidFolder.getCause()).isNull();
+		assertThat(invalidFolder.getField()).isEqualTo("name");
+		assertThat(invalidFolder.getReason()).isEqualTo("empty");
+		assertThat(tooLong.getCause()).isNull();
+		assertThat(tooLong.getField()).isEqualTo("description");
+		assertThat(tooLong.getLimit()).isEqualTo(255);
 	}
 }

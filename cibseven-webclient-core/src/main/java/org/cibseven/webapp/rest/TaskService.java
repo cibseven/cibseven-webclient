@@ -25,14 +25,16 @@ import java.util.Optional;
 
 import org.cibseven.webapp.NamedByteArrayDataSource;
 import org.cibseven.webapp.auth.CIBUser;
-import org.cibseven.webapp.auth.SevenResourceType;
 import org.cibseven.webapp.auth.exception.TokenExpiredException;
+import org.cibseven.webapp.config.EngineRestSource;
 import org.cibseven.webapp.config.SevenWebclientProperties;
 import org.cibseven.webapp.exception.AccessDeniedException;
+import org.cibseven.webapp.exception.EngineNotReachableException;
 import org.cibseven.webapp.exception.NoObjectFoundException;
+import org.cibseven.webapp.exception.PermissionDeniedException;
 import org.cibseven.webapp.exception.SystemException;
+import org.cibseven.webapp.exception.UnknownEngineException;
 import org.cibseven.webapp.logger.TaskLogger;
-import org.cibseven.webapp.providers.PermissionConstants;
 import org.cibseven.webapp.rest.model.CandidateGroupTaskCount;
 import org.cibseven.webapp.rest.model.IdentityLink;
 import org.cibseven.webapp.rest.model.Task;
@@ -47,9 +49,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.multipart.MultipartFile;
-
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -69,6 +70,9 @@ public class TaskService extends BaseService implements InitializingBean {
 	@Autowired
 	private CustomRestTemplate restTemplate;
 
+	@Autowired(required = false)
+	protected SevenWebclientProperties properties = new SevenWebclientProperties();
+
 	public void afterPropertiesSet() {
 	}	
 	
@@ -87,14 +91,12 @@ public class TaskService extends BaseService implements InitializingBean {
 	public Integer findTasksCount(
 			@RequestBody Map<String, Object> filters,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		return bpmProvider.findTasksCount(filters, user);
 	}
 	 
 	//Not used
 	@RequestMapping(value = "/task/by-process-instance/{processInstanceId}", method = RequestMethod.GET)
 	public Collection<Task> findTasksByProcessInstance(@PathVariable String processInstanceId, Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		return bpmProvider.findTasksByProcessInstance(processInstanceId, user);
 	}
 
@@ -118,7 +120,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	public Task findTaskById(
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		return bpmProvider.findTaskById(taskId, user);
 	}
 	
@@ -134,7 +135,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Index of the first result to return") @RequestParam Integer firstResult,
 			@Parameter(description = "Maximum number of results to return") @RequestParam Integer maxResults,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		return bpmProvider.findTasksByFilter(filters, filterId, user, firstResult, maxResults);
 	}
 	
@@ -148,7 +148,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Filter Id") @PathVariable String filterId,
 			@RequestBody TaskFiltering filters,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		return bpmProvider.findTasksCountByFilter(filterId, user, filters);
 	}
 	
@@ -161,7 +160,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	public ResponseEntity<Void> submit(
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.UPDATE_ALL);
 		bpmProvider.submit(taskId, user);
     // return 204 No Content, no body
     return ResponseEntity.noContent().build();
@@ -175,7 +173,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	public Object formReference(
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		return bpmProvider.formReference(taskId, user);
 	}
 	
@@ -187,20 +184,12 @@ public class TaskService extends BaseService implements InitializingBean {
 	public ResponseEntity<byte[]> getDeployedForm(
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		
 		try {
-			ResponseEntity<byte[]> response = bpmProvider.getDeployedForm(taskId, user);
-			byte[] body = response.getBody();
-			
-			if (body == null || body.length == 0) {
-				return ResponseEntity.noContent().build();
-			}
-			
-			return ResponseEntity.ok()
-					.headers(response.getHeaders())
-					.body(body);
-			
+			return EngineResponses.relayOrNoContent(bpmProvider.getDeployedForm(taskId, user));
+		} catch (EngineNotReachableException | UnknownEngineException | PermissionDeniedException e) {
+			// answered with their own fixed messages, not as a failure of the form
+			throw e;
 		} catch (Exception e) {
 			throw new SystemException("Error getting deployed form: " + e.getMessage(), e);
 		}
@@ -214,7 +203,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	public Object form(
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		return bpmProvider.form(taskId, user);
 	}
 
@@ -227,8 +215,7 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			@RequestParam Map<String, Object> params,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
-		return bpmProvider.getRenderedForm(taskId, params, user);
+		return EngineResponses.relay(bpmProvider.getRenderedForm(taskId, params, user));
 	}
 
 	@Operation(
@@ -241,7 +228,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@RequestParam(required = false, defaultValue = "true") boolean deserializeValues,
 			@RequestParam(required = false) String variableNames,
 			CIBUser user) throws Exception {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		List<String> variableListName = null;
 		if (variableNames != null && !variableNames.isEmpty()) {
 			variableListName = List.of(variableNames.split(","));
@@ -303,7 +289,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Task id") @PathVariable String taskId,
 			@RequestBody String formResult,
 			Locale loc, HttpServletRequest rq, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.UPDATE_ALL);
 		bpmProvider.submit(taskId, formResult, user);
 		// return 204 No Content, no body
 		return ResponseEntity.noContent().build();
@@ -318,7 +303,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			@Parameter(description = "User to be set as assignee") @PathVariable String userId,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.UPDATE_ALL);
 		bpmProvider.setAssignee(taskId, userId, user);
     // return 204 No Content, no body
     return ResponseEntity.noContent().build();
@@ -332,7 +316,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	public ResponseEntity<Void> update(
 			@RequestBody Task task,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.UPDATE_ALL);
 		bpmProvider.update(task, user);
     // return 204 No Content, no body
     return ResponseEntity.noContent().build();
@@ -350,7 +333,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@RequestBody Map<String, Object> data,
 			Locale loc, HttpServletRequest rq) {
 		CIBUser user = checkAuthorization(rq, true);
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		return bpmProvider.findTasksPost(data, user);
 	}
 
@@ -363,7 +345,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			@Parameter(description = "Type of links to include e.g. 'candidate'") @RequestParam Optional<String> type,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		return bpmProvider.findIdentityLink(taskId, type, user);
 	}
 	
@@ -375,7 +356,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			@RequestBody Map<String, Object> data,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.UPDATE_ALL);
 		bpmProvider.createIdentityLink(taskId, data, user);
     // return 204 No Content, no body
     return ResponseEntity.noContent().build();
@@ -389,7 +369,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Task Id") @PathVariable String taskId,
 			@RequestBody Map<String, Object> data,
 			Locale loc, CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.DELETE_ALL);
 		bpmProvider.deleteIdentityLink(taskId, data, user);
     // return 204 No Content, no body
     return ResponseEntity.noContent().build();
@@ -403,7 +382,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	public Collection<VariableHistory> fetchActivityVariables(
 			@Parameter(description = "Activity instance Id") @PathVariable String activityInstanceId,
 			Locale loc, CIBUser user) {
-        checkPermission(user, SevenResourceType.PROCESS_INSTANCE, PermissionConstants.READ_ALL);
 		return bpmProvider.fetchActivityVariables(activityInstanceId, user);
 	}
 	
@@ -413,7 +391,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	@ApiResponse(responseCode = "404", description= "Variable name not found")
 	@RequestMapping(value = "/task/{processInstanceId}/variable/download/{variableName}", method = RequestMethod.GET)
 	public ResponseEntity<byte[]> downloadFiles(@PathVariable String processInstanceId, @PathVariable String variableName, CIBUser user) {
-        checkPermission(user, SevenResourceType.PROCESS_INSTANCE, PermissionConstants.READ_ALL);
 		return bpmProvider.fetchProcessInstanceVariableData(processInstanceId, variableName, user);
 	}
 	
@@ -426,10 +403,9 @@ public class TaskService extends BaseService implements InitializingBean {
 	    TaskLogger logger = new TaskLogger(processDefinitionId, processInstanceId, taskName, taskId);
 	    try {
 	      CIBUser userAuth = (CIBUser) baseUserProvider.authenticateUser(rq);
-          checkPermission(userAuth, SevenResourceType.PROCESS_INSTANCE, PermissionConstants.UPDATE_ALL);
 	      logger.info("[INFO] Submit variables in task with name=" + taskName + " and ID=" + taskId + " (" + getClass().getSimpleName() + ")");
 	      Task task = bpmProvider.findTaskById(taskId, userAuth);
-	      if (!task.getAssignee().equals(userAuth.getUserID())) {
+	      if (task.getAssignee() == null || !task.getAssignee().equals(userAuth.getUserID())) {
 	        throw new AccessDeniedException("The user submiting the task is not the one assigned");
 	      }
 	      
@@ -443,12 +419,22 @@ public class TaskService extends BaseService implements InitializingBean {
 	      return ResponseEntity.ok("ok");
 	    } catch (Exception e) {
 	      logger.info("[INFO] Exception when submiting variables in task with name=" + taskName + " and ID=" + taskId + " (" + getClass().getSimpleName() + ")", e);
-	      if (e instanceof NoObjectFoundException) return generateErrorResponse(e.getMessage(), HttpStatus.NOT_FOUND);
-	      if (e instanceof TokenExpiredException) throw e;
-	      else return generateErrorResponse(e.getMessage(), HttpStatus.BAD_REQUEST);
+	      // A refused permission keeps the engine's reason and gets its 403 from the ExceptionConverter
+	      if (e instanceof TokenExpiredException || e instanceof PermissionDeniedException) throw e;
+	      // Controlled texts only: the catch-all also catches engine exceptions with technical messages
+	      if (e instanceof NoObjectFoundException)
+	        return errorResponse(e, "The task or its process instance no longer exists.", HttpStatus.NOT_FOUND);
+	      if (e instanceof AccessDeniedException)
+	        return errorResponse(e, "The task is not assigned to the user who submits it.", HttpStatus.BAD_REQUEST);
+	      return errorResponse(e, "The form could not be submitted.", HttpStatus.BAD_REQUEST);
 	    }
 	  }
-	  
+
+	  /**
+	   * @deprecated answers with a plain-string body the frontend cannot read; use
+	   * {@link #errorResponse(Exception, String, HttpStatus)} with a controlled text.
+	   */
+	  @Deprecated
 	  @SuppressWarnings("unchecked")
 	  protected <T> ResponseEntity<T> generateErrorResponse(String message, HttpStatus status) {
 	    ResponseEntity<?> response = ResponseEntity.status(status).body(message);
@@ -459,7 +445,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	  public Variable fetchVariable(@PathVariable String taskId, @PathVariable String variableName, 
 	      @RequestParam Optional<Boolean> deserialize, HttpServletRequest rq) {
 	    CIBUser userAuth = (CIBUser) baseUserProvider.authenticateUser(rq);
-        checkPermission(userAuth, SevenResourceType.PROCESS_INSTANCE, PermissionConstants.READ_ALL);
 		boolean deserializeValue = deserialize.orElse(true);
 	    return bpmProvider.fetchVariable(taskId, variableName, deserializeValue, userAuth);
 	  }
@@ -468,7 +453,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	  public byte[] fetchVariableFileData(@PathVariable String taskId, @PathVariable String variableName, 
 	      @RequestParam Optional<Boolean> deserialize, HttpServletRequest rq) {
 	    CIBUser userAuth = (CIBUser) baseUserProvider.authenticateUser(rq);
-        checkPermission(userAuth, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 	    NamedByteArrayDataSource res = bpmProvider.fetchVariableFileData(taskId, variableName, userAuth);
 	    return res.getContent();
 	  }
@@ -491,10 +475,11 @@ public class TaskService extends BaseService implements InitializingBean {
 				@RequestParam(value = "valueType", required = false, defaultValue = "File") String valueType,
 				HttpServletRequest rq) {
 			CIBUser userAuth = (CIBUser) baseUserProvider.authenticateUser(rq);
-			checkPermission(userAuth, SevenResourceType.TASK, PermissionConstants.UPDATE_ALL);
 			try {
 				bpmProvider.uploadVariableFileData(id, variableName, data, valueType, userAuth);
 				return ResponseEntity.noContent().build();
+			} catch (PermissionDeniedException e) {
+				throw e;
 			} catch (Exception e) {
 				if (e instanceof NoObjectFoundException) {
 					return ResponseEntity.notFound().build();
@@ -507,14 +492,12 @@ public class TaskService extends BaseService implements InitializingBean {
 	  public Map<String, Variable> fetchVariables(@PathVariable String taskId, 
 	      @RequestParam Optional<Boolean> deserialize, 
 	      @RequestParam Optional<String> locale, CIBUser user) throws Exception {
-        checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 	    return bpmProvider.fetchFormVariables(taskId, deserialize.orElse(false), user);
 	  }
 
 	  @RequestMapping(value = "/task/{taskId}/variable/{variableName}", method = RequestMethod.DELETE)
 	  public ResponseEntity<Void> deleteVariable(@PathVariable String taskId, @PathVariable String variableName, HttpServletRequest rq) {
 	    CIBUser userAuth = (CIBUser) baseUserProvider.authenticateUser(rq);
-        checkPermission(userAuth, SevenResourceType.TASK, PermissionConstants.DELETE_ALL);
 	    bpmProvider.deleteVariable(taskId, variableName, userAuth);
       // return 204 No Content, no body
       return ResponseEntity.noContent().build();
@@ -523,7 +506,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	  @RequestMapping(value = "/task/{taskId}/bpmnError", method = RequestMethod.POST)
 	  public ResponseEntity<Void> handleBpmnError(@PathVariable String taskId, @RequestBody Map<String, Object> data,
 	      @RequestParam Optional<String> locale, CIBUser user) throws Exception {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.UPDATE_ALL);
 	    bpmProvider.handleBpmnError(taskId, data, user);
       // return 204 No Content, no body
       return ResponseEntity.noContent().build();
@@ -532,7 +514,6 @@ public class TaskService extends BaseService implements InitializingBean {
 	  @RequestMapping(value = "/task/{taskId}/bpmnEscalation", method = RequestMethod.POST)
 	  public ResponseEntity<Void> handleBpmnEscalation(@PathVariable String taskId, @RequestBody Map<String, Object> data,
 	      @RequestParam Optional<String> locale, CIBUser user) throws Exception {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.UPDATE_ALL);
 	    bpmProvider.handleBpmnEscalation(taskId, data, user);
       // return 204 No Content, no body
       return ResponseEntity.noContent().build();
@@ -554,7 +535,6 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Reference ID (task ID or process definition ID)") @RequestParam String referenceId,
 			@Parameter(description = "Whether this is a start form") @RequestParam boolean isStartForm,
 			CIBUser user) {
-		checkPermission(user, SevenResourceType.TASK, PermissionConstants.READ_ALL);
 		
 		// Get form info from the engine
 		String formKey;
@@ -600,7 +580,9 @@ public class TaskService extends BaseService implements InitializingBean {
 			// Parse the engine ID format: "url|path|engineName"
 			String[] parts = engineId.split("\\|", 3);
 			if (parts.length == 3) {
-				baseUrl = parts[0];
+				baseUrl = properties.getEngineRest().findEngineRestSource(parts[0], parts[1])
+					.map(EngineRestSource::getUrl)
+					.orElseThrow(UnknownEngineException::new);
 			}
 		} else {
 			// Use default configured engine URL for legacy format or default engine
@@ -634,6 +616,8 @@ public class TaskService extends BaseService implements InitializingBean {
 					.status(response.getStatusCode())
 					.headers(headers)
 					.body(response.getBody());
+		} catch (ResourceAccessException e) {
+			throw new EngineNotReachableException(e);
 		} catch (Exception e) {
 			throw new SystemException("Error fetching form from URL: " + formPath + " - " + e.getMessage(), e);
 		}

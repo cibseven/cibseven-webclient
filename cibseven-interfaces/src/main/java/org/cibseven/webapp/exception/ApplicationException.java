@@ -16,16 +16,38 @@
  */
 package org.cibseven.webapp.exception;
 
+import java.util.Collections;
+import java.util.Map;
+
 import lombok.Getter;
 
+/**
+ * An error the caller can act on, with a message and, in {@code data}, the values the error is
+ * about. The REST layer sends the message, followed by the values of {@code data} in its iteration
+ * order, as the {@code params} of the error response. A subclass
+ * that carries several values therefore passes an ordered map, such as a {@link java.util.LinkedHashMap},
+ * and one whose value may be null a map that allows it, not {@link Map#of}.
+ */
 abstract public class ApplicationException extends RuntimeException {
-	
+
 	private static final long serialVersionUID = 1L;
-	
-	@Getter protected Object[] data;
-	
-	public ApplicationException(Object ...data) {
-		this.data = data;
-	}	
-	
+	private static final String DEFAULT_MESSAGE = "An application error occurred";
+
+	/** Never null; empty when the error carries no values. */
+	@Getter protected Map<String, Object> data;
+
+	public ApplicationException(String message, Map<String, Object> data) {
+		super(message == null ? DEFAULT_MESSAGE : message);
+		this.data = data == null ? Collections.emptyMap() : data;
+	}
+
+	public ApplicationException(String message, Throwable cause, Map<String, Object> data) {
+		super(message == null ? DEFAULT_MESSAGE : message, cause);
+		this.data = data == null ? Collections.emptyMap() : data;
+	}
+
+	public ApplicationException(String message, Throwable cause) {
+		this(message, cause, null);
+	}
+
 }

@@ -30,7 +30,6 @@
       </div>
       <ErrorDialog v-if="$route.query.errorType" ref="errorPopup" variant="warning" />
     </div>
-    <AppFooter />
   </div>
 </template>
 
@@ -52,11 +51,10 @@ import taskImage from '@/assets/images/start/task.svg'
 import managementImage from '@/assets/images/start/management.svg'
 import adminImage from '@/assets/images/start/admin.svg'
 import modelerImage from '@/assets/images/start/modeler.svg'
-import AppFooter from '@/components/common-components/AppFooter.vue'
 
 export default {
   name: 'StartView',
-  components: { ErrorDialog, StartViewItem, AppFooter },
+  components: { ErrorDialog, StartViewItem },
   mixins: [permissionsMixin, navigationPermissionsMixin],
   emits: [],
   data() {
@@ -151,6 +149,10 @@ export default {
         if (settled) this.redirectIfTasksOnly()
       },
       immediate: true
+    },
+    // A redirect to the start page while it is open reuses it, so mounted() does not show that redirect's error
+    '$route.query'() {
+      this.showRouteError()
     }
   },
   methods: {
@@ -165,6 +167,16 @@ export default {
       if (this.$route.query.errorType) return
       const target = tasksOnlyRedirectTarget(this.tiles, this.groupById.tasks?.defaultTo)
       if (target) this.$router.replace(target)
+    },
+    // Explains the redirect that led here, e.g. a missing permission or an unknown address
+    showRouteError() {
+      if (!this.$route.query.errorType) return
+      this.$nextTick(() => {
+        this.$refs.errorPopup.show({
+          type: this.$route.query.errorType,
+          params: this.$route.query,
+        })
+      })
     }
   },
   mounted() {
@@ -178,14 +190,7 @@ export default {
         subtree: false
       })
     }
-    if (this.$route.query.errorType) {
-      this.$nextTick(() => {
-        this.$refs.errorPopup.show({
-          type: this.$route.query?.errorType,
-          params: this.$route.query,
-        })
-      })
-    }
+    this.showRouteError()
   },
   beforeUnmount() {
     if (this.mutationObserver) {

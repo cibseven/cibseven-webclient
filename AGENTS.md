@@ -56,6 +56,7 @@ The main CIB seven BPM web application: a multi-module Maven project with a Vue 
 - All REST controllers extend `BaseService`; use `@RestController` + `@RequestMapping` + `@Operation` Swagger annotations
 - Constructor injection (not field `@Autowired`); Lombok `@Data`/`@Value` for DTOs
 - BPM engine abstraction via provider interfaces: `ITaskProvider`, `IProcessProvider`, etc.
+- The embedded-engine provider (`SevenDirectProvider`, `Direct*Provider`) lives in the `cibseven` repository (`direct-provider`); the webclient selects it by class name through `cibseven.webclient.bpm.provider`
 - Wrap engine API calls in try-catch; throw custom exceptions from the `exception` package
 - Logging: SLF4J + Log4j2
 

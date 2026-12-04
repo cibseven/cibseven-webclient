@@ -17,6 +17,8 @@
 package org.cibseven.webapp.providers;
 
 import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -26,6 +28,7 @@ import java.util.Map;
 import org.apache.commons.io.IOUtils;
 import org.cibseven.webapp.NamedByteArrayDataSource;
 import org.cibseven.webapp.auth.CIBUser;
+import org.cibseven.webapp.config.WebclientJsonMapper;
 import org.cibseven.webapp.exception.NoObjectFoundException;
 import org.cibseven.webapp.exception.SystemException;
 import org.cibseven.webapp.exception.UnexpectedTypeException;
@@ -47,8 +50,9 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import jakarta.activation.DataSource;
 import lombok.extern.slf4j.Slf4j;
@@ -70,7 +74,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 
 	@Override
 	public void modifyVariableDataByExecutionId(String executionId, String variableName, MultipartFile data, String valueType, CIBUser user) throws SystemException {
-		String url = getEngineRestUrl(user) + "/execution/" + executionId + "/localVariables/" + variableName + "/data";
+		URI uri = engineRestUri(user, "execution", executionId, "localVariables", variableName, "data");
 
 		MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
 		try {
@@ -81,7 +85,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 				body.add("valueType", valueType);
 			} else {
 				// Handle JSON/serialized data
-				String jsonContent = new String(data.getBytes());
+				String jsonContent = new String(data.getBytes(), StandardCharsets.UTF_8);
 				HttpHeaders jsonHeaders = new HttpHeaders();
 				jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
 				HttpEntity<String> jsonEntity = new HttpEntity<>(jsonContent, jsonHeaders);
@@ -91,7 +95,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 				body.add("valueType", SERIALIZATION_DATA_FORMAT_JSON);
 			}
 
-			doPostMultipart(url, body, String.class, user);
+			doPostMultipart(uri, body, String.class, user);
 		} catch (IOException e) { // from data.getBytes()
 			throw new UnsupportedTypeException(e);
 		}
@@ -142,11 +146,11 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 
 	@Override
 	public ResponseEntity<byte[]> fetchVariableDataByExecutionId(String executionId, String variableName, CIBUser user) throws NoObjectFoundException, SystemException  {
-		String url = getEngineRestUrl(user) + "/execution/" + executionId + "/localVariables/" + variableName + "/data";
+		URI uri = engineRestUri(user, "execution", executionId, "localVariables", variableName, "data");
 
 		try {
 		    // Use doGetWithHeader which creates a new RestTemplate instance for thread safety
-		    return doGetWithHeader(url, byte[].class, user, true, MediaType.APPLICATION_OCTET_STREAM);
+		    return doGetWithHeader(uri, byte[].class, user, MediaType.APPLICATION_OCTET_STREAM);
 		} catch (HttpStatusCodeException e) {
 			throw wrapException(e, user);
 		}
@@ -232,9 +236,8 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 
 	public Variable fetchVariableImpl(String taskId, String variableName, 
 			boolean deserializeValue, CIBUser user) throws NoObjectFoundException, SystemException {		
-		String url = getEngineRestUrl(user) + "/task/" + taskId + "/variables/" + variableName
-			+ "?deserializeValue=" + deserializeValue;
-		return doGet(url, Variable.class, user, false).getBody();
+		URI uri = engineRestUri(user, Map.of("deserializeValue", deserializeValue), "task", taskId, "variables", variableName);
+		return doGet(uri, Variable.class, user).getBody();
 	}
 
 	@Override
@@ -257,8 +260,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 
 	@Override
 	public void deleteVariable(String taskId, String variableName, CIBUser user) throws NoObjectFoundException, SystemException {		
-		String url = getEngineRestUrl(user) + "/task/" + taskId + "/variables/" + variableName;
-		doDelete(url, user);
+		doDelete(engineRestUri(user, "task", taskId, "variables", variableName), user);
 	}
 
 	@Override
@@ -287,8 +289,8 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	}
 
 	@Override
-	public Map<String, Variable> fetchProcessFormVariables(List<String> variableListName, String key, boolean deserializeValues, CIBUser user) throws NoObjectFoundException, SystemException {
-		String url = getEngineRestUrl(user) + "/process-definition/" + key + "/form-variables?deserializeValues=" + deserializeValues + "&variableNames=";
+	public Map<String, Variable> fetchProcessFormVariables(List<String> variableListName, String processDefinitionId, boolean deserializeValues, CIBUser user) throws NoObjectFoundException, SystemException {
+		String url = getEngineRestUrl(user) + "/process-definition/" + processDefinitionId + "/form-variables?deserializeValues=" + deserializeValues + "&variableNames=";
 		for(String variable: variableListName) {
 			url += variable + ",";
 		}
@@ -297,8 +299,15 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	}
 
 	@Override
+	public Map<String, Variable> fetchProcessFormVariablesByKey(List<String> variableListName, String key, boolean deserializeValues, CIBUser user) throws NoObjectFoundException, SystemException {
+		String url = getEngineRestUrl(user) + "/process-definition/key/" + key + "/form-variables?deserializeValues=" + deserializeValues
+				+ "&variableNames=" + String.join(",", variableListName);
+		return doGet(url, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
+	}
+
+	@Override
 	public NamedByteArrayDataSource fetchVariableFileData(String taskId, String variableName, CIBUser user) throws NoObjectFoundException, UnexpectedTypeException, SystemException {		
-		String url = getEngineRestUrl(user) + "/task/" + taskId + "/variables/" + variableName + "/data";
+		URI uri = engineRestUri(user, "task", taskId, "variables", variableName, "data");
 		try {
 
 		    byte[] data = null;
@@ -312,7 +321,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 					Class<?> clazz =  Class.forName(objectType);
 
 					if (DataSource.class.isAssignableFrom(clazz)) {
-						final ObjectMapper mapper = new ObjectMapper();
+						final ObjectMapper mapper = WebclientJsonMapper.plain();
 						@SuppressWarnings("unchecked")
 						DataSource ds = mapper.convertValue(variable.getValue(), (Class<? extends DataSource>) clazz);
 
@@ -327,13 +336,13 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 		    filename = variable.getFilename();
 		    mimeType = variable.getMimeType();
 
-			ResponseEntity<byte[]> response = doGetWithHeader(url, byte[].class, user, true, MediaType.APPLICATION_OCTET_STREAM);
+			ResponseEntity<byte[]> response = doGetWithHeader(uri, byte[].class, user, MediaType.APPLICATION_OCTET_STREAM);
 		    data = response.getBody();
 
 		    return new NamedByteArrayDataSource(filename, mimeType, data);
 		} catch (HttpStatusCodeException e) {
 			throw wrapException(e, user);
-		} catch (IOException e) {
+		} catch (JacksonException | IOException e) {
 			throw new SystemException(e);
 		}
 	}
@@ -351,18 +360,16 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	 */
 	@Override
 	public void uploadVariableFileData(String taskId, String variableName, MultipartFile data, String valueType, CIBUser user) throws NoObjectFoundException, SystemException {
-		String url = getEngineRestUrl(user) + "/task/" + taskId + "/variables/" + variableName + "/data";
-
 		MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
 		body.add("data", data.getResource());
 		body.add("valueType", valueType);
-		doPostMultipart(url, body, String.class, user);
+		doPostMultipart(engineRestUri(user, "task", taskId, "variables", variableName, "data"), body, String.class, user);
 	}
 
 	@Override
 	public ResponseEntity<byte[]> fetchProcessInstanceVariableData(String processInstanceId, String variableName,
 			CIBUser user) throws NoObjectFoundException, SystemException {
-		String url = getEngineRestUrl(user) + "/process-instance/" + processInstanceId + "/variables/" + variableName + "/data";
+		URI uri = engineRestUri(user, "process-instance", processInstanceId, "variables", variableName, "data");
 
 		try {
 		    byte[] data = null;
@@ -373,7 +380,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 					Class<?> clazz =  Class.forName(objectType);
 
 					if (DataSource.class.isAssignableFrom(clazz)) {
-						final ObjectMapper mapper = new ObjectMapper();
+						final ObjectMapper mapper = WebclientJsonMapper.plain();
 						@SuppressWarnings("unchecked")
 						DataSource ds = mapper.convertValue(variable.getValue(), (Class<? extends DataSource>) clazz);
 
@@ -385,12 +392,12 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 				}
 			}
 
-			ResponseEntity<byte[]> response = doGetWithHeader(url, byte[].class, user, true, MediaType.APPLICATION_OCTET_STREAM);
+			ResponseEntity<byte[]> response = doGetWithHeader(uri, byte[].class, user, MediaType.APPLICATION_OCTET_STREAM);
 		    data = response.getBody();
 			return generateFileResponse(data); //ResponseEntity<>(data, HttpStatus.OK);
 		} catch (HttpStatusCodeException e) {
 			throw wrapException(e, user);
-		} catch (IOException e) {
+		} catch (JacksonException | IOException e) {
 			throw new SystemException(e);
 		}
 	}
@@ -408,12 +415,10 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
      */
     @Override
     public void uploadProcessInstanceVariableFileData(String processInstanceId, String variableName, MultipartFile data, String valueType, CIBUser user) throws NoObjectFoundException, SystemException {
-        String url = getEngineRestUrl(user) + "/process-instance/" + processInstanceId + "/variables/" + variableName + "/data";
-
 		MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
 		body.add("data", data.getResource());
 		body.add("valueType", valueType);
-		doPostMultipart(url, body, String.class, user);
+		doPostMultipart(engineRestUri(user, "process-instance", processInstanceId, "variables", variableName, "data"), body, String.class, user);
 	}
 
 	// TODO: Split it
@@ -421,7 +426,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	public ProcessStart submitStartFormVariables(String processDefinitionId, List<Variable> formResult, CIBUser user) throws SystemException {
 		//String url = camundaUrl + "/engine-rest/process-definition/key/" + processDefinitionKey + "/submit-form";
 		String url = getEngineRestUrl(user) + "/process-definition/" + processDefinitionId + "/submit-form";
-		ObjectMapper mapper = new ObjectMapper();
+		ObjectMapper mapper = WebclientJsonMapper.plain();
 		ObjectNode variables = mapper.getNodeFactory().objectNode();
 		ObjectNode modifications = mapper.getNodeFactory().objectNode();
 		try {		
@@ -455,7 +460,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 					variablePost.put("type", "Object");
 					try {
 						variablePost.put("value", mapper.writeValueAsString(variable.getValue()));
-					} catch (IOException e) {
+					} catch (JacksonException e) {
 						SystemException se = new SystemException(e);
 						log.info("Exception in submitVariables(...):", se);
 						throw se;
@@ -480,8 +485,8 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	}
 
 	private Variable fetchVariableByProcessInstanceIdImpl(String processInstanceId, String variableName, boolean deserializeValue, CIBUser user) throws SystemException {
-		String url = getEngineRestUrl(user) + "/process-instance/" + processInstanceId + "/variables/" + variableName + "?deserializeValue=" + deserializeValue;
-		return doGet(url, Variable.class, user, false).getBody();
+		URI uri = engineRestUri(user, Map.of("deserializeValue", deserializeValue), "process-instance", processInstanceId, "variables", variableName);
+		return doGet(uri, Variable.class, user).getBody();
 	}
 
 	@Override
@@ -499,7 +504,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	public void saveVariableInProcessInstanceId(String processInstanceId, List<Variable> variables, CIBUser user) throws SystemException {
 		String url = getEngineRestUrl(user) + "/process-instance/" + processInstanceId + "/variables";
 
-		ObjectMapper mapper = new ObjectMapper();
+		ObjectMapper mapper = WebclientJsonMapper.plain();
 		ObjectNode variablesF = mapper.getNodeFactory().objectNode();
 		ObjectNode modifications = mapper.getNodeFactory().objectNode();
 
@@ -524,7 +529,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	public void submitVariables(String processInstanceId, List<Variable> formResult, CIBUser user, String processDefinitionId) throws SystemException {
 		String url = getEngineRestUrl(user) + "/process-instance/" + processInstanceId + "/variables";
 
-		ObjectMapper mapper = new ObjectMapper();
+		ObjectMapper mapper = WebclientJsonMapper.plain();
 		ObjectNode variables = mapper.getNodeFactory().objectNode();
 		ObjectNode modifications = mapper.getNodeFactory().objectNode();
 
@@ -558,7 +563,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 				variablePost.put("type", "json");
 				try {
 					variablePost.put("value", mapper.writeValueAsString(variable.getValue()));
-				} catch (IOException e) {
+				} catch (JacksonException e) {
 					SystemException se = new SystemException(e);
 					log.info("Exception in submitVariables(...):", se);
 					throw se;
@@ -570,7 +575,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 				variablePost.put("type", "Object");
 				try {
 					variablePost.put("value", mapper.writeValueAsString(variable.getValue()));
-				} catch (IOException e) {
+				} catch (JacksonException e) {
 					SystemException se = new SystemException(e);
 					log.info("Exception in submitVariables(...):", se);
 					throw se;
@@ -590,15 +595,13 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	}
 
 	@Override
-	public Map<String, Variable> fetchProcessFormVariablesById(String id, CIBUser user) throws SystemException {
-		String url = getEngineRestUrl(user) + "/process-definition/" + id + "/form-variables";
-		return doGet(url, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
+	public void putLocalExecutionVariable(String executionId, String varName, Map<String, Object> data, CIBUser user) {
+		doPut(engineRestUri(user, "execution", executionId, "localVariables", varName), data, user);
 	}
 
 	@Override
-	public void putLocalExecutionVariable(String executionId, String varName, Map<String, Object> data, CIBUser user) {
-		String url = getEngineRestUrl(user) + "/execution/" + executionId + "/localVariables/" + varName;
-		doPut(url, data, user);
+	public void putProcessInstanceVariable(String processInstanceId, String variableName, Map<String, Object> variable, CIBUser user) {
+		doPut(engineRestUri(user, "process-instance", processInstanceId, "variables", variableName), variable, user);
 	}
 
 	protected ResponseEntity<byte[]> generateFileResponse(byte[] content) throws IOException {

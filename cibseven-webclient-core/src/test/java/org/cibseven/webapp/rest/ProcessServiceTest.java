@@ -19,39 +19,56 @@ package org.cibseven.webapp.rest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.net.ConnectException;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import org.cibseven.webapp.Data;
+import org.cibseven.webapp.auth.BaseUserProvider;
 import org.cibseven.webapp.auth.CIBUser;
-import org.cibseven.webapp.auth.SevenResourceType;
 import org.cibseven.webapp.exception.AccessDeniedException;
+import org.cibseven.webapp.exception.EngineNotReachableException;
+import org.cibseven.webapp.exception.PermissionDeniedException;
+import org.cibseven.webapp.exception.UnknownEngineException;
+import org.cibseven.webapp.exception.NoObjectFoundException;
 import org.cibseven.webapp.providers.BpmProvider;
-import org.cibseven.webapp.rest.model.Authorization;
-import org.cibseven.webapp.rest.model.Authorizations;
 import org.cibseven.webapp.rest.model.Process;
 import org.cibseven.webapp.rest.model.ProcessDiagram;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.InputStreamSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.multipart.MultipartFile;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * {@link ProcessService} is a thin REST facade: it runs the deprecated permission check and then
- * delegates to the {@link BpmProvider}. These tests pin that contract - which resource type and
- * permission each endpoint demands, and what it hands on - without standing up a web context.
+ * {@link ProcessService} is a thin REST facade that delegates to the {@link BpmProvider}, which
+ * leaves the permission checks to the engine. These tests pin what each endpoint hands on, without
+ * standing up a web context.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -67,8 +84,6 @@ public class ProcessServiceTest {
 	void setUp() {
 		processService = new ProcessService();
 		ReflectionTestUtils.setField(processService, "bpmProvider", bpmProvider);
-		// the deprecated in-webclient permission check is off by default
-		processService.properties.getDeprecated().getAuthorization().setEnabled(false);
 		user = new CIBUser("demo");
 	}
 
@@ -207,48 +222,107 @@ public class ProcessServiceTest {
 		verify(bpmProvider).suspendProcessDefinition("id-1", Boolean.TRUE, Boolean.FALSE, null, user);
 	}
 
-	// ---------- the deprecated permission check ----------
+	// ---------- deployment resource data (CIB7-2556) ----------
+
+	private static Data resourceData() {
+		return new Data("probe.bpmn", "application/xml", new ByteArrayResource("<definitions/>".getBytes()), 14);
+	}
 
 	@Test
-	void permissionCheck_isSkippedWhileLegacyAuthorizationIsDisabled() {
+	void fetchDataFromDeploymentResource_handsTheAuthenticatedUserToTheProvider() throws Exception {
+		MockHttpServletRequest rq = new MockHttpServletRequest();
+		when(bpmProvider.fetchDataFromDeploymentResource(any(), eq("d1"), eq("r1"), eq("probe.bpmn"), eq(user)))
+			.thenReturn(resourceData());
+
+		ResponseEntity<InputStreamSource> response = processService.fetchDataFromDeploymentResource(
+			"d1", "r1", "probe.bpmn", null, user, rq, new MockHttpServletResponse());
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(response.getHeaders().getContentType()).hasToString("application/xml");
+		assertThat(response.getBody().getInputStream().readAllBytes()).isEqualTo("<definitions/>".getBytes());
+		verify(bpmProvider).fetchDataFromDeploymentResource(any(), eq("d1"), eq("r1"), eq("probe.bpmn"), eq(user));
+	}
+
+	@Test
+	void fetchDataFromDeploymentResource_neverTurnsTheTokenQueryValueIntoAnAuthorizationHeader() {
+		MockHttpServletRequest rq = new MockHttpServletRequest();
+		rq.addHeader("Authorization", "Bearer real");
+		ArgumentCaptor<HttpServletRequest> forwarded = ArgumentCaptor.forClass(HttpServletRequest.class);
+		when(bpmProvider.fetchDataFromDeploymentResource(forwarded.capture(), any(), any(), any(), any()))
+			.thenReturn(resourceData());
+
+		processService.fetchDataFromDeploymentResource(
+			"d1", "r1", "probe.bpmn", "forged", user, rq, new MockHttpServletResponse());
+
+		assertThat(forwarded.getValue().getHeader("Authorization")).isEqualTo("Bearer real");
+		assertThat(Collections.list(forwarded.getValue().getHeaders("Authorization"))).containsExactly("Bearer real");
+	}
+
+	@Test
+	void fetchDataFromDeploymentResource_redirectsToTheResourcePageAndRethrowsWhenTheProviderFails() {
+		MockHttpServletResponse res = new MockHttpServletResponse();
+		NoObjectFoundException notFound = new NoObjectFoundException("not found");
+		when(bpmProvider.fetchDataFromDeploymentResource(any(), any(), any(), any(), any())).thenThrow(notFound);
+
+		assertThatThrownBy(() -> processService.fetchDataFromDeploymentResource(
+				"d1", "r1", "probe.bpmn", null, user, new MockHttpServletRequest(), res))
+			.isSameAs(notFound);
+		assertThat(res.getRedirectedUrl()).isEqualTo("../../../#/flow/auth/deployments/d1/resources/r1");
+	}
+
+	// ---------- permissions are the engine's job ----------
+
+	@Test
+	void leavesThePermissionCheckToTheEngine() {
 		when(bpmProvider.findProcesses(user)).thenReturn(List.of());
 
 		processService.findProcesses(Locale.ENGLISH, user);
 
-		// the engine is authoritative; the webclient must not ask for authorizations at all
 		verify(bpmProvider, never()).getUserAuthorization(any());
 	}
 
 	@Test
-	void permissionCheck_consultsTheEngineWhenLegacyAuthorizationIsEnabled() {
-		processService.properties.getDeprecated().getAuthorization().setEnabled(true);
-		when(bpmProvider.getUserAuthorization(user)).thenReturn(authorizationsGranting("ALL"));
-		when(bpmProvider.findProcesses(user)).thenReturn(List.of());
+	void passesTheEnginesRefusalThrough() {
+		when(bpmProvider.findProcesses(user)).thenThrow(new AccessDeniedException("engine says no"));
 
-		processService.findProcesses(Locale.ENGLISH, user);
-
-		verify(bpmProvider).getUserAuthorization(user);
+		assertThatThrownBy(() -> processService.findProcesses(Locale.ENGLISH, user))
+			.isInstanceOf(AccessDeniedException.class)
+			.hasMessage("engine says no");
+		verify(bpmProvider, never()).getUserAuthorization(any());
 	}
 
 	@Test
-	void permissionCheck_refusesWhenTheUserLacksThePermission() {
-		processService.properties.getDeprecated().getAuthorization().setEnabled(true);
-		when(bpmProvider.getUserAuthorization(user)).thenReturn(authorizationsGranting("NOTHING_USEFUL"));
+	void getDeployedStartForm_passesEngineErrorsOnUnwrapped() {
+		EngineNotReachableException unreachable = new EngineNotReachableException(new ConnectException("Connection refused"));
+		when(bpmProvider.getDeployedStartForm("def-1", user)).thenThrow(unreachable);
 
-		assertThatThrownBy(() -> processService.findProcesses(Locale.ENGLISH, user))
-			.isInstanceOf(AccessDeniedException.class);
-		verify(bpmProvider, never()).findProcesses(any());
+		assertThatThrownBy(() -> processService.getDeployedStartForm("def-1", Locale.ENGLISH, user)).isSameAs(unreachable);
+
+		UnknownEngineException unknown = new UnknownEngineException();
+		when(bpmProvider.getDeployedStartForm("def-2", user)).thenThrow(unknown);
+
+		assertThatThrownBy(() -> processService.getDeployedStartForm("def-2", Locale.ENGLISH, user)).isSameAs(unknown);
 	}
 
-	/** A grant on PROCESS_DEFINITION carrying exactly the given permission. */
-	private Authorizations authorizationsGranting(String permission) {
-		Authorization grant = new Authorization();
-		grant.setType(1); // AUTH_TYPE_GRANT
-		grant.setPermissions(new String[] { permission });
-		grant.setResourceType(SevenResourceType.PROCESS_DEFINITION.getType());
-		grant.setResourceId("*");
-		Authorizations authorizations = new Authorizations();
-		authorizations.setProcessDefinition(List.of(grant));
-		return authorizations;
+	@Test
+	void getDeployedStartForm_passesARefusedPermissionOnForItsStatus() {
+		PermissionDeniedException denied = new PermissionDeniedException("no READ on the definition", new RuntimeException());
+		when(bpmProvider.getDeployedStartForm("def-1", user)).thenThrow(denied);
+
+		assertThatThrownBy(() -> processService.getDeployedStartForm("def-1", Locale.ENGLISH, user)).isSameAs(denied);
+	}
+
+	@Test
+	void uploadProcessInstanceVariableFileData_passesARefusedPermissionOnForItsStatus() {
+		BaseUserProvider<?> userProvider = mock(BaseUserProvider.class);
+		ReflectionTestUtils.setField(processService, "baseUserProvider", userProvider);
+		HttpServletRequest request = mock(HttpServletRequest.class);
+		when(userProvider.checkAuthorization(request, true)).thenReturn(user);
+		MultipartFile file = new MockMultipartFile("data", "a.txt", "text/plain", new byte[] { 1 });
+		PermissionDeniedException denied = new PermissionDeniedException("no UPDATE on the instance", new RuntimeException());
+		doThrow(denied).when(bpmProvider).uploadProcessInstanceVariableFileData("pi-1", "doc", file, "File", user);
+
+		assertThatThrownBy(() -> processService.uploadProcessInstanceVariableFileData("pi-1", "doc", file, Optional.empty(), Locale.ENGLISH, request))
+			.isSameAs(denied);
 	}
 }
