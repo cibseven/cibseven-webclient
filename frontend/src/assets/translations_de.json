@@ -1454,5 +1454,8 @@
 		"validation": "Bitte eine gültige Zahl zwischen {min} und {max} eingeben",
 		"engineDefaultHint": "Standardwert dieser Engine.",
 		"enforcedHint": "Diese Engine erfordert eine explizite Verlaufsaufbewahrungsdauer; \"Unbegrenzt\" ist nicht verfügbar."
+	},
+	"actionsGroup": {
+		"moreActions": "Weitere Aktionen"
 	}
 }

@@ -112,25 +112,8 @@
             </template>
 
             <div :class="[ProcessInstancesSearchBoxPlugin ? 'col-2' : ( selectedActivityId ? 'col-5' : 'col-8'), 'p-3', 'text-end']">
-              <div>
-                <b-button v-if="process.suspended === 'false'" size="sm" variant="light" @click="confirmSuspend" :title="$t('process.suspendProcess')">
-                  <span class="mdi mdi-pause-circle-outline"></span> {{ collapseButtons ? '': $t('process.suspendProcess') }}
-                </b-button>
-                <b-button v-else size="sm" variant="light" @click="confirmActivate" :title="$t('process.activateProcess')">
-                  <span class="mdi mdi-play-circle-outline"></span> {{ collapseButtons  ? '': $t('process.activateProcess') }}
-                </b-button>
-                <b-button size="sm" variant="light" @click="downloadBpmn()" :title="$t('process.downloadBpmn')">
-                  <span class="mdi mdi-download"></span> {{ collapseButtons  ? '': $t('process.downloadBpmn') }}
-                </b-button>
-                <b-button v-if="permissionsModeler" size="sm" variant="light" @click="openModeler()" :title="$t('process.openModeler')">
-                  <span class="mdi mdi-pencil-outline"></span> {{ collapseButtons  ? '': $t('process.openModeler') }}
-                </b-button>
-                <b-button size="sm" variant="light" @click="viewDeployment()" :title="$t('process.showDeployment')">
-                  <span class="mdi mdi-file-eye-outline"></span> {{ collapseButtons  ? '': $t('process.showDeployment') }}
-                </b-button>
-                <component :is="ProcessActionsPlugin" v-if="ProcessActionsPlugin" :process="process" :collapseButtons="collapseButtons"></component>
-                <DeepLinkButtons section="processDefinition" :collapseButtons="collapseButtons" :params="matchedDeepLinkParams" />
-              </div>
+              <ProcessDefinitionActionsGroup :process="process" :deep-link-params="matchedDeepLinkParams"
+                @suspend="confirmSuspend" @activate="confirmActivate" />
             </div>
           </div>
           <InstancesTable ref="instancesTable"
@@ -181,9 +164,7 @@
 </template>
 
 <script>
-import { ProcessService, getServicesBasePath } from '@/services.js'
-import { permissionsMixin } from '@/permissions.js'
-import navigationPermissionsMixin from '@/mixins/navigationPermissionsMixin.js'
+import { ProcessService } from '@/services.js'
 import BpmnViewer from '@/components/process/BpmnViewer.vue'
 import InstancesTable from '@/components/process/tables/InstancesTable.vue'
 import JobDefinitionsTable from '@/components/process/tables/JobDefinitionsTable.vue'
@@ -203,7 +184,7 @@ import ViewerFrame from '@/components/common-components/ViewerFrame.vue'
 import RemovableBadge from '@/components/common-components/RemovableBadge.vue'
 import DeepLinkFrame from '@/components/common-components/DeepLinkFrame.vue'
 import PluginSlot from '@/components/common/PluginSlot.vue'
-import DeepLinkButtons from '@/components/common-components/DeepLinkButtons.vue'
+import ProcessDefinitionActionsGroup from '@/components/process/ProcessDefinitionActionsGroup.vue'
 import { getDeepLinkEntries } from '@/utils/deepLinks.js'
 import { mapGetters, mapActions } from 'vuex'
 import SearchInput from '@/components/common-components/SearchInput.vue'
@@ -212,9 +193,9 @@ export default {
   name: 'ProcessInstancesView',
   components: { InstancesTable, JobDefinitionsTable, BpmnViewer, MultisortModal,
      SuccessAlert, ConfirmDialog, BWaitingBox, IncidentsTable, CalledProcessDefinitionsTable,
-     ProcessInstancesTabs, ScrollableTabsContainer, ViewerFrame, RemovableBadge, DeepLinkFrame, DeepLinkButtons, PluginSlot, SearchInput },
+     ProcessInstancesTabs, ScrollableTabsContainer, ViewerFrame, RemovableBadge, DeepLinkFrame, ProcessDefinitionActionsGroup, PluginSlot, SearchInput },
   inject: ['loadProcesses', 'currentLanguage'],
-  mixins: [permissionsMixin, navigationPermissionsMixin, resizerMixin, copyToClipboardMixin, tabUrlMixin, bpmnViewportPersistenceMixin, viewerFrameSizePersistenceMixin],
+  mixins: [resizerMixin, copyToClipboardMixin, tabUrlMixin, bpmnViewportPersistenceMixin, viewerFrameSizePersistenceMixin],
   emits: ['task-selected', 'filter-instances', 'instance-deleted'],
   props: {
     process: Object,
@@ -343,11 +324,6 @@ export default {
     runtimeActivityId() {
       return this.isUnfiltered ? this.selectedActivityId : null
     },
-    ProcessActionsPlugin: function() {
-      return this.$options.components && this.$options.components.ProcessActionsPlugin
-        ? this.$options.components.ProcessActionsPlugin
-        : null
-    },
     ProcessInstancesTabsContentPlugin: function() {
       return this.$options.components && this.$options.components.ProcessInstancesTabsContentPlugin
         ? this.$options.components.ProcessInstancesTabsContentPlugin
@@ -387,9 +363,6 @@ export default {
     },
     ...mapGetters(['selectedActivityId', 'selectedActivityInstancesListMode']),
     ...mapGetters('instances', ['instances']),
-    collapseButtons: function() {
-      return !!(this.ProcessInstancesSearchBoxPlugin || this.selectedActivityId)
-    },
   },
   methods: {
     ...mapActions(['clearActivitySelection', 'setHighlightedElement', 'setDiagramXml', 'clearHistoricActivityStatistics','loadHistoricActivityStatisticsForInstances', 'loadStatistics']),
@@ -411,18 +384,6 @@ export default {
     },
     selectTask: function(event) {
       this.$emit('task-selected', event);
-    },
-    viewDeployment: function() {
-      this.$router.push('/seven/auth/deployments/' + this.process.deploymentId)
-    },
-    downloadBpmn: function() {
-      const filename = this.process.resource.substr(this.process.resource.lastIndexOf('/') + 1, this.process.resource.lenght)
-      window.location.href = getServicesBasePath() + '/process/' + this.process.id + '/data?filename=' + filename +
-        '&token=' + this.$root.user.authToken
-    },
-    
-    openModeler: function() {
-      this.$router.push({ name: 'modeler', query: { processId: this.process.id, type: 'bpmn' } })
     },
     refreshDiagram: function() {
       this.$refs.diagram.cleanDiagramState()
