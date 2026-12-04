@@ -105,7 +105,8 @@ public class ProcessDefinitionFormVariablesEndToEndTest {
 			.andExpect(jsonPath("$.input2.value").value("Default value for input2"));
 
 		String path = engine.takePath();
-		assertThat(path).startsWith("/process-definition/" + DEFINITION_ID + "/form-variables?");
+		// the id is one encoded path segment, engine-rest decodes the ":" again
+		assertThat(path).startsWith("/process-definition/" + DEFINITION_ID.replace(":", "%3A") + "/form-variables?");
 		assertThat(path).doesNotContain("/key/");
 		assertThat(path).contains("deserializeValues=false").contains("variableNames=input1,input2");
 		assertThat(engine.requestCount()).isEqualTo(1);

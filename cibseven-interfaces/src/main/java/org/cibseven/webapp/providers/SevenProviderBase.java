@@ -183,12 +183,20 @@ public abstract class SevenProviderBase {
 
 	/**
 	 * Like {@link #engineRestUri(CIBUser, String...)}, with {@code queryParams} as encoded query parameters.
+	 * A collection value becomes a comma-separated list with each element encoded, the way engine-rest
+	 * reads list parameters such as {@code variableNames}.
 	 */
 	protected URI engineRestUri(CIBUser user, Map<String, ?> queryParams, String... pathSegments) {
 		UriComponentsBuilder builder = engineRestUriBuilder(user, pathSegments);
 		queryParams.forEach((name, value) -> builder.queryParam(UriUtils.encode(name, StandardCharsets.UTF_8),
-			UriUtils.encode(String.valueOf(value), StandardCharsets.UTF_8)));
+			encodeQueryValue(value)));
 		return builder.build(true).toUri();
+	}
+
+	private static String encodeQueryValue(Object value) {
+		if (value instanceof Collection<?> values)
+			return values.stream().map(SevenProviderBase::encodeQueryValue).collect(Collectors.joining(","));
+		return UriUtils.encode(String.valueOf(value), StandardCharsets.UTF_8);
 	}
 
 	/** Holds encoded values, so it must be built with {@code build(true)}. */
@@ -313,13 +321,16 @@ public abstract class SevenProviderBase {
 	}
 
 	protected <T> ResponseEntity<T> doGet(String url, ParameterizedTypeReference<T> neededClass, CIBUser user) {
+		return doGet(UriComponentsBuilder.fromUriString(url).build().toUri(), neededClass, user);
+	}
+
+	protected <T> ResponseEntity<T> doGet(URI uri, ParameterizedTypeReference<T> neededClass, CIBUser user) {
 		try {
 			HttpHeaders headers = createAuthHeader(user);
-			UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
 
 			RestTemplate rest = createPatchRestTemplate();
 
-			return rest.exchange(builder.build().toUri(), HttpMethod.GET, httpEntity(headers), neededClass);
+			return rest.exchange(uri, HttpMethod.GET, httpEntity(headers), neededClass);
 		} catch (HttpStatusCodeException e) {
 			throw wrapException(e, user);
 		} catch (ResourceAccessException e) {
