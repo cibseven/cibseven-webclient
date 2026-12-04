@@ -1168,7 +1168,7 @@
 		"InvalidGroupIdException": "El ID del grupo contiene caracteres no válidos. Sólo se permiten caracteres alfanuméricos (a-z, A-Z, 0-9) o camunda-admin. Por favor, corrija su entrada.",
 		"UnknownEngineException": "El motor de procesos seleccionado no está configurado. Seleccione otro motor.",
 		"EngineNotReachableException": "No se pudo conectar con el motor de procesos. Inténtelo de nuevo más tarde.",
-		"EngineRestNotAuthenticatedException": "El motor de procesos tiene la autorización activada, pero su API REST no autentica las peticiones, así que no se puede comprobar el permiso. Pida a su administrador que configure la autenticación de engine-rest.",
+		"EngineRestNotAuthenticatedException": "La API REST del motor de procesos no autentica las peticiones y el motor no indica que la autorización esté desactivada, así que no se puede comprobar el permiso. Pida a su administrador que configure la autenticación de engine-rest.",
 		"unknown": "Se produjo un error inesperado. Por favor, inténtelo de nuevo."
 	},
 	"searches": {

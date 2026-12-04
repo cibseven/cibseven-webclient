@@ -19,16 +19,17 @@ package org.cibseven.webapp.exception;
 import lombok.NonNull;
 
 /**
- * The engine has authorization enabled, but did not take a webclient request as authenticated, so it
- * cannot answer a permission check: engine-rest has no authentication configured, or rejected the
- * credentials. A configuration problem, so a SystemException, with a message that says so.
+ * The engine did not take a webclient request as authenticated and does not report authorization as
+ * disabled (it has it enabled, or does not tell), so it cannot answer a permission check: engine-rest
+ * has no authentication configured, or rejected the credentials. A configuration problem, so a
+ * SystemException, with a message that says so.
  */
 public class EngineRestNotAuthenticatedException extends SystemException {
 
 	private static final long serialVersionUID = 1L;
 
-	private static final String REASON = "The engine has authorization enabled, but engine-rest did not take the request "
-		+ "as authenticated, so the permission cannot be checked. Configure authentication for engine-rest.";
+	private static final String REASON = "engine-rest did not take the request as authenticated, and the engine does not "
+		+ "report authorization as disabled, so the permission cannot be checked. Configure authentication for engine-rest.";
 
 	public EngineRestNotAuthenticatedException(@NonNull Throwable cause) {
 		super(REASON, cause);

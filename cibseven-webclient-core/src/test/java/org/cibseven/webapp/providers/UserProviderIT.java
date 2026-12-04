@@ -453,6 +453,22 @@ public class UserProviderIT extends BaseHelper {
         assertThat(paths.get(1)).isEqualTo("/engine-rest/engine/other/configuration");
     }
 
+    /** The configuration that decides must be the one of the engine that refused the check, not its server's default engine. */
+    @Test
+    void testIsUserAuthorizedAsksTheConfigurationOfTheUsersEngineOnAnExternalServer() throws Exception {
+        CIBUser user = getCibUser();
+        user.setEngine(mockWebServer.url("/").toString() + "|/engine-rest|other");
+        enqueueNotAuthenticated();
+        enqueueJson(200, "{\"authorizationEnabled\":true}");
+
+        assertThatThrownBy(() -> userProvider.isUserAuthorized(user, 0, "modeler", "ACCESS"))
+                .isInstanceOf(EngineRestNotAuthenticatedException.class);
+
+        List<String> paths = recordedPaths(2);
+        assertThat(paths.get(0)).startsWith("/engine-rest/engine/other/authorization/check?");
+        assertThat(paths.get(1)).isEqualTo("/engine-rest/engine/other/configuration");
+    }
+
     /** With authorization enabled nothing can be decided without the engine's authentication: say so. */
     @Test
     void testIsUserAuthorizedExplainsA401WhenAuthorizationIsEnabled() {
