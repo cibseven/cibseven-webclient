@@ -94,6 +94,32 @@ describe('registerProfileTab', () => {
     expect(profileTabs('group')[2]).toBe(tenants)
   })
 
+  it('names the kinds there are when given an unknown one', () => {
+    expect(() => registerProfileTab('tenant', extra)).toThrow('Unknown kind of profile tab "tenant", expected one of: user, group')
+    expect(() => profileTabs('tenant')).toThrow('Unknown kind of profile tab "tenant"')
+    expect(() => profileTabRoutes('adminTenant', 'tenant')).toThrow('Unknown kind of profile tab "tenant"')
+  })
+
+  it.each([
+    [null, 'it is not an object'],
+    [{ ...extra, id: '' }, 'its id is not a non-empty string'],
+    [{ ...extra, label: undefined }, 'its label is not a non-empty string'],
+    [{ ...extra, component: undefined }, 'it has no component'],
+    [{ ...extra, show: true }, 'its show is not a function'],
+    [{ ...extra, props: {} }, 'its props is not a function'],
+    [{ ...extra, beforeEnter: 'admin' }, 'its beforeEnter is not a function or an array of functions'],
+    [{ ...extra, beforeEnter: [() => true, null] }, 'its beforeEnter is not a function or an array of functions']
+  ])('refuses a tab that the pages or the router cannot use: %o', (tab, problem) => {
+    expect(() => registerProfileTab('group', tab)).toThrow(problem)
+    expect(profileTabs('group').map(({ id }) => id)).toEqual(['information', 'users', 'tenants'])
+  })
+
+  it('takes a tab with props and an array of guards', () => {
+    const tab = { ...extra, props: () => ({}), beforeEnter: [() => true] }
+    registerProfileTab('group', tab)
+    expect(profileTabs('group').at(-1)).toBe(tab)
+  })
+
   it('leaves the list alone when a caller changes the copy it got', () => {
     profileTabs('group').push(extra)
     profileTabs('group').splice(0, Infinity)

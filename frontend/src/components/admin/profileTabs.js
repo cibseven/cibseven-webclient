@@ -68,9 +68,16 @@ export function resetProfileTabs() {
 }
 resetProfileTabs()
 
+// The live list of one kind of tab, or an error that names the kinds there are
+function tabsOf(kind) {
+  const tabs = PROFILE_TABS[kind]
+  if (!tabs) throw new Error(`Unknown kind of profile tab "${kind}", expected one of: ${Object.keys(PROFILE_TABS).join(', ')}`)
+  return tabs
+}
+
 // A copy: change the list with registerProfileTab
 export function profileTabs(kind) {
-  return [...PROFILE_TABS[kind]]
+  return [...tabsOf(kind)]
 }
 
 function profileTabRoute(page, tab) {
@@ -81,7 +88,7 @@ function profileTabRoute(page, tab) {
 
 // The child routes of a page's tabs, e.g. 'preferences' named 'accountPreferences' under 'account'
 export function profileTabRoutes(page, kind) {
-  return PROFILE_TABS[kind].map(tab => profileTabRoute(page, tab))
+  return tabsOf(kind).map(tab => profileTabRoute(page, tab))
 }
 
 // Adds the routes of tabs registered after appRoutes was built, under the pages the router has. createAppRouter calls
@@ -98,10 +105,25 @@ export function addProfileTabRoutes(router) {
   })
 }
 
+// What is wrong with a tab to register, or null
+function tabProblem(tab) {
+  if (!tab || typeof tab !== 'object') return 'it is not an object'
+  if (typeof tab.id !== 'string' || !tab.id) return 'its id is not a non-empty string'
+  if (typeof tab.label !== 'string' || !tab.label) return 'its label is not a non-empty string'
+  if (!tab.component) return 'it has no component'
+  if (typeof tab.show !== 'function') return 'its show is not a function'
+  if (tab.props !== undefined && typeof tab.props !== 'function') return 'its props is not a function'
+  const guards = [tab.beforeEnter ?? []].flat()
+  if (!guards.every(guard => typeof guard === 'function')) return 'its beforeEnter is not a function or an array of functions'
+  return null
+}
+
 // Puts a tab before the one named `before` (else last), or in place of the tab with its id. Call it before
 // createAppRouter.
 export function registerProfileTab(kind, tab, { before } = {}) {
-  const tabs = PROFILE_TABS[kind]
+  const tabs = tabsOf(kind)
+  const problem = tabProblem(tab)
+  if (problem) throw new Error(`Cannot register the ${kind} profile tab "${tab?.id}": ${problem}`)
   const taken = tabs.findIndex(other => other.id === tab.id)
   if (taken >= 0) {
     tabs.splice(taken, 1, tab)

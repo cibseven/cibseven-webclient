@@ -636,7 +636,7 @@ describe('CibSeven.vue', () => {
     it('offers a tab an extension registered, under its condition', async () => {
       const { registerProfileTab, resetProfileTabs } = await import('@/components/admin/profileTabs.js')
       try {
-        registerProfileTab('user', { id: 'extra', label: 'extra.title', show: ({ user }) => !user.noInfo }, { before: 'preferences' })
+        registerProfileTab('user', { id: 'extra', label: 'extra.title', component: {}, show: ({ user }) => !user.noInfo }, { before: 'preferences' })
         expect(CibSeven.computed.userMenuItems.call(shell()).map(i => i.key)).toEqual(['profile', 'groups', 'tenants', 'extra', 'preferences'])
         expect(CibSeven.computed.userMenuItems.call(shell()).find(i => i.key === 'extra')).toMatchObject({
           label: 't:extra.title', tooltip: 't:extra.title', to: { name: 'accountExtra', params: { userId: 'ada' } }
@@ -651,7 +651,7 @@ describe('CibSeven.vue', () => {
     it('lets a tab check a permission, as on the page', async () => {
       const { registerProfileTab, resetProfileTabs } = await import('@/components/admin/profileTabs.js')
       try {
-        registerProfileTab('user', { id: 'extra', label: 'extra.title',
+        registerProfileTab('user', { id: 'extra', label: 'extra.title', component: {},
           show: ({ config, applicationPermissions }) => applicationPermissions(config.permissions.extra, 'extra') })
         const vm = shell({ applicationPermissions: vi.fn((permissions, access) => permissions === 'granted' && access === 'extra') })
         vm.$root.config.permissions = { extra: 'granted' }
