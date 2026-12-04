@@ -17,6 +17,7 @@
 package org.cibseven.webapp.providers;
 
 import java.io.UnsupportedEncodingException;
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -209,8 +210,8 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 
 	@Override
 	public Object formReference(String taskId, CIBUser user) {
-		String url = getEngineRestUrl(user) + "/task/" + taskId + "/form-variables?variableNames=formReference";
-		ProcessVariables body =  ((ResponseEntity<ProcessVariables>) doGet(url, ProcessVariables.class, user, false)).getBody();
+		URI uri = engineRestUri(user, Map.of("variableNames", "formReference"), "task", taskId, "form-variables");
+		ProcessVariables body = doGet(uri, ProcessVariables.class, user).getBody();
 		if (body == null) {
 			throw new NullPointerException();
 		}
