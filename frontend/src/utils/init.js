@@ -153,7 +153,7 @@ export function handleAxiosError(router, root, error) {
         'UnsupportedTypeException', 'ExpressionEvaluationException', 'ExistingUserRequestException',
         'ExistingGroupRequestException', 'AccessDeniedException', 'SystemException', 'InvalidUserIdException',
         'VariableModificationException', 'WrongDeploymenIdException', 'NoRessourcesFoundException', 'DmnTransformationException', 'InvalidGroupIdException',
-        'EngineNotReachableException']
+        'EngineNotReachableException', 'EngineRestNotAuthenticatedException']
       if (showsDialog && res.data.type && exceptions.includes(res.data.type))
         root.$refs.error.show(res.data)
       //root.$refs.report.show(res.data)

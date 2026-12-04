@@ -1168,6 +1168,7 @@
 		"InvalidGroupIdException": "The group ID is invalid. It may only contain alphanumeric characters (a-z, A-Z, 0-9) or camunda-admin. Please correct your entry.",
 		"UnknownEngineException": "The selected process engine is not configured. Please select another engine.",
 		"EngineNotReachableException": "The process engine could not be reached. Please try again later.",
+		"EngineRestNotAuthenticatedException": "The process engine has authorization enabled, but its REST API does not authenticate requests, so the permission cannot be checked. Please ask your administrator to configure authentication for engine-rest.",
 		"unknown": "An unexpected error occurred. Please try again."
 		
 	},

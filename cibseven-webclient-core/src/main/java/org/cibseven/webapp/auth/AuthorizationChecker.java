@@ -43,7 +43,7 @@ public class AuthorizationChecker {
 
 	/**
 	 * @return whether the user holds the permission, or {@code true} when the engine has
-	 *         authorization disabled
+	 *         authorization disabled, also when engine-rest does not authenticate requests
 	 */
 	public boolean isAuthorized(CIBUser user, SevenResourceType resourceType, String resourceId, String permission) {
 		return bpmProvider.isUserAuthorized(user, resourceType.getType(), resourceId, permission);

@@ -39,6 +39,9 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.cibseven.webapp.auth.CIBUser;
 import org.cibseven.webapp.auth.rest.StandardLogin;
+import org.cibseven.webapp.exception.EngineNotReachableException;
+import org.cibseven.webapp.exception.EngineRestNotAuthenticatedException;
+import org.cibseven.webapp.exception.PermissionDeniedException;
 import org.cibseven.webapp.rest.model.Authorization;
 import org.cibseven.webapp.rest.model.Authorizations;
 import org.cibseven.webapp.rest.model.SevenUser;
@@ -51,7 +54,7 @@ import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
 
 @SpringBootTest
-@ContextConfiguration(classes = {UserProvider.class, TestRestTemplateConfiguration.class, MockUserProviderTestConfiguration.class})
+@ContextConfiguration(classes = {UserProvider.class, EngineProvider.class, TestRestTemplateConfiguration.class, MockUserProviderTestConfiguration.class})
 public class UserProviderIT extends BaseHelper {
 
     static {
@@ -63,6 +66,9 @@ public class UserProviderIT extends BaseHelper {
     @Autowired
     private UserProvider userProvider;
 
+    @Autowired
+    private EngineProvider engineProvider;
+
     @BeforeEach
     void setUp() throws Exception {
         mockWebServer = new MockWebServer();
@@ -70,6 +76,7 @@ public class UserProviderIT extends BaseHelper {
 
         String mockBaseUrl = mockWebServer.url("/").toString();
         userProvider.properties.getEngineRest().setUrl(mockBaseUrl);
+        engineProvider.properties.getEngineRest().setUrl(mockBaseUrl);
 
         // The provider is a context-scoped singleton: without this, what one test remembered about the
         // self endpoint would decide which path the next one takes.
@@ -395,6 +402,106 @@ public class UserProviderIT extends BaseHelper {
         } finally {
             executorService.shutdown();
         }
+    }
+
+    @Test
+    void testIsUserAuthorizedReturnsTheEngineAnswer() throws Exception {
+        enqueueJson(200, "{\"permissionName\":\"ACCESS\",\"resourceName\":\"application\",\"resourceId\":\"modeler\",\"authorized\":true}");
+
+        assertThat(userProvider.isUserAuthorized(getCibUser(), 0, "modeler", "ACCESS")).isTrue();
+
+        assertThat(mockWebServer.getRequestCount()).isEqualTo(1);
+        assertThat(mockWebServer.takeRequest().getPath()).isEqualTo(
+                "/engine-rest/authorization/check?permissionName=ACCESS&resourceName=application&resourceType=0&resourceId=modeler");
+    }
+
+    @Test
+    void testIsUserAuthorizedReturnsFalseWhenTheEngineDenies() {
+        enqueueJson(200, "{\"authorized\":false}");
+
+        assertThat(userProvider.isUserAuthorized(getCibUser(), 0, "modeler", "ACCESS")).isFalse();
+        assertThat(mockWebServer.getRequestCount()).isEqualTo(1);
+    }
+
+    /**
+     * An engine-rest without authentication answers the check with 401 even when the engine has
+     * authorization disabled. The engine then grants everything, so the check does too.
+     */
+    @Test
+    void testIsUserAuthorizedGrantsWhenEngineRestIsOpenAndAuthorizationDisabled() throws Exception {
+        enqueueNotAuthenticated();
+        enqueueJson(200, "{\"authorizationEnabled\":false}");
+
+        assertThat(userProvider.isUserAuthorized(getCibUser(), 0, "modeler", "ACCESS")).isTrue();
+
+        assertThat(recordedPaths(2)).containsExactly(
+                "/engine-rest/authorization/check?permissionName=ACCESS&resourceName=application&resourceType=0&resourceId=modeler",
+                "/engine-rest/configuration");
+    }
+
+    @Test
+    void testIsUserAuthorizedAsksTheConfigurationOfTheUsersEngine() throws Exception {
+        CIBUser user = getCibUser();
+        user.setEngine("other");
+        enqueueNotAuthenticated();
+        enqueueJson(200, "{\"authorizationEnabled\":false}");
+
+        assertThat(userProvider.isUserAuthorized(user, 0, "modeler", "ACCESS")).isTrue();
+
+        List<String> paths = recordedPaths(2);
+        assertThat(paths.get(0)).startsWith("/engine-rest/engine/other/authorization/check?");
+        assertThat(paths.get(1)).isEqualTo("/engine-rest/engine/other/configuration");
+    }
+
+    /** With authorization enabled nothing can be decided without the engine's authentication: say so. */
+    @Test
+    void testIsUserAuthorizedExplainsA401WhenAuthorizationIsEnabled() {
+        enqueueNotAuthenticated();
+        enqueueJson(200, "{\"authorizationEnabled\":true}");
+
+        assertThatThrownBy(() -> userProvider.isUserAuthorized(getCibUser(), 0, "modeler", "ACCESS"))
+                .isInstanceOf(EngineRestNotAuthenticatedException.class)
+                .hasMessageContaining("Configure authentication for engine-rest");
+    }
+
+    /** An engine that does not tell whether authorization is enabled is not taken as having it disabled. */
+    @Test
+    void testIsUserAuthorizedExplainsA401WhenTheConfigurationIsUnknown() {
+        enqueueNotAuthenticated();
+        mockWebServer.enqueue(new MockResponse().setResponseCode(404));
+
+        assertThatThrownBy(() -> userProvider.isUserAuthorized(getCibUser(), 0, "modeler", "ACCESS"))
+                .isInstanceOf(EngineRestNotAuthenticatedException.class);
+        assertThat(mockWebServer.getRequestCount()).isEqualTo(2);
+    }
+
+    @Test
+    void testIsUserAuthorizedKeepsOtherEngineErrors() {
+        enqueueJson(403, "{\"type\":\"AuthorizationException\",\"message\":\"not allowed\"}");
+
+        assertThatThrownBy(() -> userProvider.isUserAuthorized(getCibUser(), 0, "modeler", "ACCESS"))
+                .isInstanceOf(PermissionDeniedException.class);
+        // Only a 401 makes it ask for the configuration
+        assertThat(mockWebServer.getRequestCount()).isEqualTo(1);
+    }
+
+    @Test
+    void testIsUserAuthorizedReportsAnUnreachableEngine() throws Exception {
+        mockWebServer.shutdown();
+
+        assertThatThrownBy(() -> userProvider.isUserAuthorized(getCibUser(), 0, "modeler", "ACCESS"))
+                .isInstanceOf(EngineNotReachableException.class);
+    }
+
+    private void enqueueNotAuthenticated() {
+        enqueueJson(401, "{\"type\":\"InvalidRequestException\",\"message\":\"You must be authenticated in order to use this resource.\",\"code\":null}");
+    }
+
+    private void enqueueJson(int status, String body) {
+        mockWebServer.enqueue(new MockResponse()
+                .setResponseCode(status)
+                .setBody(body)
+                .addHeader("Content-Type", "application/json"));
     }
 
     /** The three responses the legacy path expects: user authorizations, group memberships, global ones. */
