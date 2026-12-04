@@ -26,6 +26,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.cibseven.webapp.auth.CIBUser;
 import org.cibseven.webapp.providers.BaseGroupsTestHelper;
 import org.cibseven.webapp.providers.BaseHelper;
+import org.cibseven.webapp.providers.EngineProvider;
 import org.cibseven.webapp.providers.TenantProvider;
 import org.cibseven.webapp.providers.UserProvider;
 
@@ -35,6 +36,7 @@ import org.cibseven.webapp.providers.UserProvider;
 @ContextConfiguration(classes = {
 		BaseUsersTestHelper.class,
 		UserProvider.class,
+		EngineProvider.class,
 		BaseTenantsTestHelper.class,
 		TenantProvider.class,
 		BaseGroupsTestHelper.class,

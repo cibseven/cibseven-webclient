@@ -359,6 +359,23 @@ public class EngineProviderTest {
 	}
 
 	@Test
+	public void testGetEngineConfiguration_withNamedEngineOfAdditionalServer_includesEngineInUrl() throws InterruptedException {
+		EngineRestSource additional = new EngineRestSource();
+		additional.setUrl("http://127.0.0.1:" + mockWebServer.getPort() + "/");
+		additional.setPath("other-rest");
+		provider.properties.getEngineRest().getAdditionalEngineRest().add(additional);
+		mockWebServer.enqueue(new MockResponse()
+				.setBody("{\"authorizationEnabled\":false}")
+				.addHeader("Content-Type", "application/json"));
+
+		EngineConfiguration config = provider.getEngineConfiguration("http://127.0.0.1:" + mockWebServer.getPort() + "|/other-rest|second");
+
+		// The engine the requests for this id go to (SevenProviderBase.getEngineRestUrl), not the server's default one
+		assertEquals("/other-rest/engine/second/configuration", mockWebServer.takeRequest().getPath());
+		assertFalse(config.isAuthorizationEnabled());
+	}
+
+	@Test
 	public void testGetProcessEngineDefinitions_additionalPathWithoutLeadingSlash_isNormalizedInTheEngineId() throws InterruptedException {
 		String additionalUrl = "http://127.0.0.1:" + mockWebServer.getPort();
 		EngineRestSource additional = new EngineRestSource();
