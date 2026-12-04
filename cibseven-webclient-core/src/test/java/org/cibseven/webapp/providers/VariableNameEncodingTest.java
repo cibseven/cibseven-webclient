@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -402,5 +404,28 @@ public class VariableNameEncodingTest {
 			.isEqualTo("http://localhost:8080/engine-rest/task/task-1?variableNames=x%26y,1%20%25");
 		assertThat(provider.engineRestUri(user, Map.of("variableNames", List.of()), "task", "task-1").toString())
 			.isEqualTo("http://localhost:8080/engine-rest/task/task-1?variableNames=");
+	}
+
+	@Test
+	void engineRestUri_leavesOutANullValueAndDropsNullElements() {
+		VariableProvider provider = new VariableProvider() {
+			@Override
+			protected String getEngineRestUrl(CIBUser user) {
+				return "http://localhost:8080/engine-rest";
+			}
+		};
+		Map<String, Object> query = new LinkedHashMap<>();
+		query.put("deserializeValues", null);
+		query.put("variableNames", Arrays.asList(null, "a&b", null));
+
+		assertThat(provider.engineRestUri(user, query, "task", "task-1").toString())
+			.isEqualTo("http://localhost:8080/engine-rest/task/task-1?variableNames=a%26b");
+	}
+
+	@Test
+	void fetchFormVariables_withANullListAsksWithoutNames() throws Exception {
+		engine.enqueueJson("{}");
+		variableProvider.fetchFormVariables(null, "task-1", false, user);
+		assertThat(path(take("GET"))).isEqualTo("/task/task-1/form-variables?deserializeValues=false");
 	}
 }

@@ -184,18 +184,22 @@ public abstract class SevenProviderBase {
 	/**
 	 * Like {@link #engineRestUri(CIBUser, String...)}, with {@code queryParams} as encoded query parameters.
 	 * A collection value becomes a comma-separated list with each element encoded, the way engine-rest
-	 * reads list parameters such as {@code variableNames}.
+	 * reads list parameters such as {@code variableNames}. A null value leaves the parameter out, and null
+	 * elements are dropped, so neither reaches the engine as the text "null".
 	 */
 	protected URI engineRestUri(CIBUser user, Map<String, ?> queryParams, String... pathSegments) {
 		UriComponentsBuilder builder = engineRestUriBuilder(user, pathSegments);
-		queryParams.forEach((name, value) -> builder.queryParam(UriUtils.encode(name, StandardCharsets.UTF_8),
-			encodeQueryValue(value)));
+		queryParams.forEach((name, value) -> {
+			if (value != null)
+				builder.queryParam(UriUtils.encode(name, StandardCharsets.UTF_8), encodeQueryValue(value));
+		});
 		return builder.build(true).toUri();
 	}
 
 	private static String encodeQueryValue(Object value) {
 		if (value instanceof Collection<?> values)
-			return values.stream().map(SevenProviderBase::encodeQueryValue).collect(Collectors.joining(","));
+			return values.stream().filter(element -> element != null).map(SevenProviderBase::encodeQueryValue)
+				.collect(Collectors.joining(","));
 		return UriUtils.encode(String.valueOf(value), StandardCharsets.UTF_8);
 	}
 
