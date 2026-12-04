@@ -16,44 +16,101 @@
  */
 package org.cibseven.modeler.config;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+
 import org.cibseven.webapp.config.SevenWebclientProperties;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySource;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.boot.context.properties.source.IterableConfigurationPropertySource;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.util.StringUtils;
 
 /**
- * Excludes {@code DataSourceAutoConfiguration} when the modeler is disabled
- * and no {@code spring.datasource.url} is configured, so Spring Boot does not
- * auto-create an embedded H2 database.
+ * Leaves {@code DataSourceAutoConfiguration} out when nothing needs the application's data source: no
+ * webclient feature stores its data there (the modeler is disabled, or the webclient tables have a
+ * database of their own), and the application configures no data source. Spring Boot would otherwise
+ * create an embedded database nobody uses, or fail to start without an embedded database driver.
+ *
+ * <p>Only when the webclient is the application itself ({@link SevenWebclientProperties#STANDALONE}). Embedded
+ * into another application, such as one with the process engine, the webclient cannot know what else
+ * needs a data source: the engine may run on Spring Boot's default embedded database, or the data source
+ * may come from Docker Compose or Testcontainers, none of which shows in the environment.</p>
+ *
+ * <p>Registered in {@code META-INF/spring.factories}. Runs last, so the application's configuration
+ * files and the webclient's own are already in the environment.</p>
  */
 public class ModelerEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
-    private static final String MODELER_ENABLED_PROPERTY = SevenWebclientProperties.MODELER_PREFIX + ".enabled";
-    private static final String DATASOURCE_URL_PROPERTY = "spring.datasource.url";
+    static final String DATA_SOURCE_AUTO_CONFIGURATION =
+        "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration";
+    static final String PROPERTY_SOURCE_NAME = "webclientDataSourceExclusion";
+
     private static final String EXCLUDE_PROPERTY = "spring.autoconfigure.exclude";
+    private static final ConfigurationPropertyName APPLICATION_DATA_SOURCE = ConfigurationPropertyName.of("spring.datasource");
+    /** url, jdbc-url and jndi-name in their uniform form, as relaxed binding compares them. */
+    private static final Set<String> LOCATING_KEYS = Set.of("url", "jdbcurl", "jndiname");
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        boolean modelerEnabled = environment.getProperty(MODELER_ENABLED_PROPERTY, Boolean.class, false);
-        if (modelerEnabled) {
+        Binder binder = Binder.get(environment);
+        if (!binder.bind(SevenWebclientProperties.STANDALONE, Boolean.class).orElse(false)
+                || configuresDataSource(environment)
+                || needsApplicationDataSource(binder)) {
             return;
         }
-
-        String datasourceUrl = environment.getProperty(DATASOURCE_URL_PROPERTY);
-        if (datasourceUrl != null && !datasourceUrl.isBlank()) {
+        List<String> excluded = new ArrayList<>(
+            binder.bind(EXCLUDE_PROPERTY, Bindable.listOf(String.class)).orElse(List.of()));
+        if (excluded.contains(DATA_SOURCE_AUTO_CONFIGURATION)) {
             return;
         }
+        excluded.add(DATA_SOURCE_AUTO_CONFIGURATION);
+        // Highest precedence, with the application's own exclusions merged in: they stay, and so does this one
+        environment.getPropertySources().addFirst(
+            new MapPropertySource(PROPERTY_SOURCE_NAME, Map.of(EXCLUDE_PROPERTY, String.join(",", excluded))));
+    }
 
-        Map<String, Object> properties = new HashMap<>();
-        properties.put(EXCLUDE_PROPERTY,
-            "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration");
-        environment.getPropertySources().addLast(
-            new MapPropertySource("modelerDisabledExclusions", properties)
-        );
+    /**
+     * Whether the application configures a data source: a {@code url}, {@code jdbc-url} or {@code jndi-name}
+     * that is not empty anywhere under {@code spring.datasource}, whichever pool it is for, environment
+     * variables included. Credentials or a driver without a url locate no database, so they do not count.
+     */
+    private static boolean configuresDataSource(ConfigurableEnvironment environment) {
+        for (ConfigurationPropertySource source : ConfigurationPropertySources.get(environment)) {
+            if (source instanceof IterableConfigurationPropertySource iterable && iterable.stream()
+                    .filter(name -> APPLICATION_DATA_SOURCE.isAncestorOf(name)
+                        && LOCATING_KEYS.contains(name.getLastElement(ConfigurationPropertyName.Form.UNIFORM)))
+                    .map(iterable::getConfigurationProperty)
+                    .anyMatch(property -> property != null && property.getValue() != null
+                        && StringUtils.hasText(property.getValue().toString()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a webclient feature stores its data in the application's data source. */
+    private boolean needsApplicationDataSource(Binder binder) {
+        return storesData(binder)
+            && !hasText(binder, SevenWebclientProperties.PERSISTENCE_DATASOURCE_PREFIX + ".url");
+    }
+
+    /** Whether a webclient feature that stores data is enabled. */
+    private boolean storesData(Binder binder) {
+        return binder.bind(SevenWebclientProperties.MODELER_PREFIX + ".enabled", Boolean.class).orElse(false);
+    }
+
+    private static boolean hasText(Binder binder, String name) {
+        return binder.bind(name, String.class).map(StringUtils::hasText).orElse(false);
     }
 
     @Override

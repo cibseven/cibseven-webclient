@@ -64,6 +64,9 @@ public class SevenWebclientProperties {
 	/** Prefix of the webclient's own data source, read by the condition on its url before beans exist; unset by default. */
 	public static final String PERSISTENCE_DATASOURCE_PREFIX = PREFIX + ".persistence.datasource";
 
+	/** Name of {@link #standalone}, read by an environment post-processor before beans exist. */
+	public static final String STANDALONE = PREFIX + ".standalone";
+
 	/** Placeholder of {@link Services#getBasePath()} for {@code @RequestMapping}. */
 	public static final String SERVICES_BASE_PATH = "${" + PREFIX + ".services.basePath:" + Services.DEFAULT_BASE_PATH + "}";
 
@@ -73,6 +76,13 @@ public class SevenWebclientProperties {
 
 	/** Whether the webclient is active at all. When false, none of its beans and REST endpoints are created. */
 	private boolean enabled = true;
+
+	/**
+	 * Whether the webclient is the application itself rather than a part of another one. The standalone
+	 * webclient (jar or war) sets it. Only then the webclient leaves Spring Boot's data source out when no
+	 * webclient feature needs it and none is configured, as it knows every user of the data source.
+	 */
+	private boolean standalone = false;
 
 	/**
 	 * URL of a webclient whose /auth endpoint the generic user provider asks for the
