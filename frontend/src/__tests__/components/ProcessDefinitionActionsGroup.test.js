@@ -70,9 +70,9 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
     vi.clearAllMocks()
   })
 
-  it('pins no button, shows the text of inline buttons and has a tooltip', () => {
+  it('pins one button, shows the text of inline buttons and has a tooltip', () => {
     const wrapper = createWrapper()
-    expect(groupProps(wrapper)).toMatchObject({ pinnedButtons: 0, inlineText: true, tooltip: 'actionsGroup.tooltip.process-definition' })
+    expect(groupProps(wrapper)).toMatchObject({ pinnedButtons: 1, inlineText: true, tooltip: 'actionsGroup.tooltip.process-definition' })
   })
 
   // The export of the instances is in ProcessDefinitionInstancesActionsGroup, above their table
@@ -163,7 +163,7 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
   })
 
   // With the real ActionsGroup: nothing is pinned, so all actions are in the menu
-  it('renders all actions in the menu', () => {
+  it('pins the state action as a button and renders the other actions in the menu', () => {
     const router = createRouter({ history: createWebHashHistory(), routes: [
       { path: '/', component: { template: '<div></div>' } },
       { path: '/modeler', name: 'modeler', component: { template: '<div></div>' } },
@@ -180,10 +180,10 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
           'b-dropdown-item-button': BDropdownItemButton }
       }
     })
-    expect(wrapper.find('.actions-group-button').exists()).toBe(false)
+    expect(wrapper.findAll('.actions-group-button').map(button => button.text())).toEqual(['process.suspendProcess'])
     expect(wrapper.find('.actions-group-menu > button').text()).toBe('actionsGroup.actions')
     expect(wrapper.findAll('[role="menuitem"]').map(item => item.text()))
-      .toEqual(['process.suspendProcess', 'process.downloadBpmn', 'process.openModeler', 'process.showDeployment'])
+      .toEqual(['process.downloadBpmn', 'process.openModeler', 'process.showDeployment'])
     wrapper.unmount()
   })
 })

@@ -192,8 +192,8 @@ describe('ActionsGroup.vue', () => {
   })
 
   describe('menu', () => {
-    // The toggle always shows its text, so it looks like a button, as the inline buttons with text do
-    it('shows "Actions" with the default three-dots icon on the toggle, as a light button', () => {
+    // The default toggle shows its text, so it looks like a button, as the inline buttons with text do
+    it('shows "Actions" and a chevron, without an icon, on the default toggle, as a light button', () => {
       createWrapper({ actions: actionsOf(2) })
       const button = toggle(wrapper)
       expect(button.attributes('aria-label')).toBe('actionsGroup.actions')
@@ -202,10 +202,23 @@ describe('ActionsGroup.vue', () => {
       expect(button.text()).toBe('actionsGroup.actions')
       expect(button.classes()).toContain('btn-light')
       expect(button.classes()).not.toContain('btn-link')
-      const icon = button.find('.mdi')
-      expect(icon.classes()).toEqual(expect.arrayContaining(['mdi-dots-vertical', 'me-1']))
-      expect(icon.attributes('aria-hidden')).toBe('true')
-      expect(icon.attributes('title')).toBeUndefined()
+      const icons = button.findAll('.mdi')
+      expect(icons).toHaveLength(1)
+      expect(icons[0].classes()).toContain('mdi-chevron-down')
+      expect(button.find('.mdi-dots-vertical').exists()).toBe(false)
+    })
+
+    // The small toggle is icon-only: the label stays its accessible name
+    it('shows only the default three-dots icon on the small toggle', () => {
+      createWrapper({ actions: actionsOf(2), toogleSize: 'sm' })
+      const button = toggle(wrapper)
+      expect(button.attributes('aria-label')).toBe('actionsGroup.actions')
+      expect(button.text()).toBe('')
+      const icons = button.findAll('.mdi')
+      expect(icons).toHaveLength(1)
+      expect(icons[0].classes()).toEqual(expect.arrayContaining(['mdi-dots-vertical', 'me-1']))
+      expect(icons[0].attributes('aria-hidden')).toBe('true')
+      expect(icons[0].attributes('title')).toBeUndefined()
     })
 
     it('names the group "Actions" when it has no tooltip', () => {
@@ -213,8 +226,8 @@ describe('ActionsGroup.vue', () => {
       expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('actionsGroup.actions')
     })
 
-    it('uses a custom icon on the toggle, and the tooltip on the toggle icon and as the name of the group', () => {
-      createWrapper({ actions: actionsOf(2), icon: 'mdi-menu', tooltip: 'Actions of invoice.bpmn' })
+    it('uses a custom icon on the small toggle, and the tooltip on the toggle icon and as the name of the group', () => {
+      createWrapper({ actions: actionsOf(2), icon: 'mdi-menu', tooltip: 'Actions of invoice.bpmn', toogleSize: 'sm' })
       expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('Actions of invoice.bpmn')
       const icon = toggle(wrapper).find('.mdi')
       expect(icon.classes()).toContain('mdi-menu')
@@ -323,6 +336,66 @@ describe('ActionsGroup.vue', () => {
       menuItems(wrapper)[1].element.dispatchEvent(event)
       expect(open).not.toHaveBeenCalled()
       open.mockRestore()
+    })
+  })
+
+  describe('disabled actions', () => {
+    // A disabled action stays in the group, so the group keeps its size while it is disabled
+    it('shows a disabled inline callback button that does not run its callback', async () => {
+      const actions = actionsOf(1, { isEnabled: () => false })
+      createWrapper({ actions })
+      const button = inlineButtons(wrapper)[0]
+      expect(button.element.tagName).toBe('BUTTON')
+      expect(button.attributes('disabled')).toBeDefined()
+      await button.trigger('click')
+      expect(actions[0].action).not.toHaveBeenCalled()
+    })
+
+    it('accepts a boolean, and treats a missing isEnabled as enabled', () => {
+      createWrapper({ actions: [...actionsOf(1, { isEnabled: false }), ...actionsOf(1)].map((a, i) => ({ ...a, title: `A${i}` })), pinnedButtons: 2 })
+      const [disabled, enabled] = inlineButtons(wrapper)
+      expect(disabled.attributes('disabled')).toBeDefined()
+      expect(enabled.attributes('disabled')).toBeUndefined()
+    })
+
+    it('enables the button again when isEnabled turns true', async () => {
+      createWrapper({ actions: actionsOf(1, { isEnabled: false }) })
+      expect(inlineButtons(wrapper)[0].attributes('disabled')).toBeDefined()
+      await wrapper.setProps({ actions: actionsOf(1, { isEnabled: true }) })
+      expect(inlineButtons(wrapper)[0].attributes('disabled')).toBeUndefined()
+    })
+
+    // A link cannot be disabled, so a disabled URL or route action is a disabled button without href
+    it.each([
+      ['URL', 'https://example.org/docs'],
+      ['route', { name: 'deployment', params: { id: 'd1' } }]
+    ])('shows a disabled %s action as a disabled button without href', (_, action) => {
+      createWrapper({ actions: [{ title: 'Open', icon: 'mdi-open-in-new', action, target: '_blank', isEnabled: false }] })
+      const button = inlineButtons(wrapper)[0]
+      expect(button.element.tagName).toBe('BUTTON')
+      expect(button.attributes('disabled')).toBeDefined()
+      expect(button.attributes('href')).toBeUndefined()
+      expect(button.attributes('target')).toBeUndefined()
+      expect(button.attributes('rel')).toBeUndefined()
+    })
+
+    it('shows a disabled menu item that stays focusable and does nothing when clicked', async () => {
+      const actions = actionsOf(3)
+      actions[1].isEnabled = false
+      createWrapper({ actions })
+      await toggle(wrapper).trigger('click')
+      await nextTick()
+      const item = menuItems(wrapper)[1]
+      expect(item.element.tagName).toBe('BUTTON')
+      expect(item.classes()).toEqual(expect.arrayContaining(['dropdown-item', 'disabled']))
+      expect(item.attributes('aria-disabled')).toBe('true')
+      expect(item.attributes('disabled')).toBeUndefined()
+      expect(item.attributes('title')).toBe('Action 2')
+      expect(item.text()).toBe('Action 2')
+      await item.trigger('click')
+      expect(actions[1].action).not.toHaveBeenCalled()
+      expect(isOpen(wrapper)).toBe(true)
+      expect(menuItems(wrapper)).toHaveLength(3)
     })
   })
 

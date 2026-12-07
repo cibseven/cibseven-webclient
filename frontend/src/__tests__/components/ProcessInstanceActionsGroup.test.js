@@ -79,8 +79,8 @@ describe('ProcessInstanceActionsGroup.vue', () => {
     vi.clearAllMocks()
   })
 
-  it('pins no button, shows the text of inline buttons and has a tooltip', () => {
-    expect(groupProps(createWrapper())).toMatchObject({ pinnedButtons: 0, inlineText: true, tooltip: 'actionsGroup.tooltip.process-instance' })
+  it('pins one button, shows the text of inline buttons and has a tooltip', () => {
+    expect(groupProps(createWrapper())).toMatchObject({ pinnedButtons: 1, inlineText: true, tooltip: 'actionsGroup.tooltip.process-instance' })
   })
 
   // A history instance has a state; a runtime one only `suspended` and `ended`
@@ -200,7 +200,8 @@ describe('ProcessInstanceActionsGroup.vue', () => {
   })
 
   // With the real ActionsGroup: nothing is pinned, so both actions are in the menu
-  it('renders the state action and the stop action in the menu', () => {
+  // A menu never holds a single action, so with one pinned button both actions are inline
+  it('renders the state action and the stop action as inline buttons, without a menu', () => {
     const router = createRouter({ history: createWebHashHistory(), routes: [{ path: '/', component: { template: '<div></div>' } }] })
     const wrapper = mount(ProcessInstanceActionsGroup, {
       props: { instance: ACTIVE, process: PROCESS },
@@ -214,10 +215,9 @@ describe('ProcessInstanceActionsGroup.vue', () => {
           'b-dropdown-item-button': BDropdownItemButton }
       }
     })
-    expect(wrapper.find('.actions-group-button').exists()).toBe(false)
-    expect(wrapper.find('.actions-group-menu > button').text()).toBe('actionsGroup.actions')
-    expect(wrapper.findAll('[role="menuitem"]').map(item => item.text()))
+    expect(wrapper.findAll('.actions-group-button').map(button => button.text()))
       .toEqual(['process.suspendInstance', 'process.stopInstance'])
+    expect(wrapper.find('.actions-group-menu').exists()).toBe(false)
     wrapper.unmount()
   })
 })

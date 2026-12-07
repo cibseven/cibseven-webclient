@@ -19,25 +19,29 @@
 <template>
   <div v-if="visibleActions.length > 0" class="actions-group d-inline-flex align-items-center gap-1"
     role="group" :aria-label="toggleTooltip || toggleLabel">
+
     <template v-for="entry in inlineActions" :key="actionKey(entry)">
-      <!-- b-button's `to` loses the href of its router-link, so a route action uses router-link directly -->
-      <router-link v-if="isRoute(entry)" :to="entry.action" :class="['actions-group-button btn btn-sm text-decoration-none', 'btn-' + inlineVariant(entry)]"
+      <!-- b-button's `to` loses the href of its router-link, so a route action uses router-link directly.
+           A disabled action is a disabled button whatever its kind: a link cannot be disabled -->
+      <router-link v-if="isRoute(entry) && isEnabled(entry)" :to="entry.action" :class="['actions-group-button btn btn-sm text-decoration-none', 'btn-' + inlineVariant(entry)]"
         :title="actionTooltip(entry)" :aria-label="showInlineText(entry) ? null : actionLabel(entry)">
         <span v-if="entry.icon" :class="[iconClass(entry.icon), { 'me-1': showInlineText(entry) }]" aria-hidden="true"></span>
         <template v-if="showInlineText(entry)">{{ actionLabel(entry) }}</template>
       </router-link>
       <b-button v-else :variant="inlineVariant(entry)" size="sm" class="actions-group-button text-decoration-none"
-        :href="isUrl(entry) ? entry.action : null"
-        :role="isUrl(entry) ? 'link' : null"
-        :target="isUrl(entry) ? entry.target : null"
-        :rel="linkRel(entry)"
+        :href="isLink(entry) ? entry.action : null"
+        :role="isLink(entry) ? 'link' : null"
+        :target="isLink(entry) ? entry.target : null"
+        :rel="isLink(entry) ? linkRel(entry) : null"
         :title="actionTooltip(entry)"
+        :disabled="!isEnabled(entry)"
         :aria-label="showInlineText(entry) ? null : actionLabel(entry)"
         @click="runCallback(entry, $event)">
         <span v-if="entry.icon" :class="[iconClass(entry.icon), { 'me-1': showInlineText(entry) }]" aria-hidden="true"></span>
         <template v-if="showInlineText(entry)">{{ actionLabel(entry) }}</template>
       </b-button>
     </template>
+
     <b-dropdown v-if="menuActions.length > 0" ref="dropdown" class="actions-group-menu" variant="light" toggle-class="btn-sm"
       no-caret right :label="toggleLabel" @shown="onShown" @hidden="onHidden" @keydown="onToggleKeydown">
       <template #button-content>
@@ -52,7 +56,14 @@
       <li v-for="section in menuSections" :key="actionKey(section[0])" class="actions-group-section" role="none">
         <ul class="list-unstyled m-0" role="group">
           <template v-for="entry in section" :key="actionKey(entry)">
-            <b-dropdown-item-button v-if="isCallback(entry)" role="none" :title="actionTooltip(entry)"
+            <!-- b-dropdown-item(-button) has no disabled state: a disabled item stays focusable
+                 for the arrow keys, as WAI-ARIA asks, and does nothing -->
+            <li v-if="!isEnabled(entry)" role="none">
+              <button type="button" role="menuitem" class="dropdown-item disabled" aria-disabled="true" :title="actionTooltip(entry)">
+                <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
+              </button>
+            </li>
+            <b-dropdown-item-button v-else-if="isCallback(entry)" role="none" :title="actionTooltip(entry)"
               @click="onMenuCallback(entry, $event)">
               <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
             </b-dropdown-item-button>
@@ -78,6 +89,8 @@
  * - `tooltip`: native tooltip, falls back to `title`
  * - `icon`: mdi icon class, e.g. 'mdi-download', or the class of another icon font
  * - `isVisible`: callback (or boolean); the action is visible when it is not set
+ * - `isEnabled`: callback (or boolean); the action is enabled when it is not set. A disabled
+ *   action is still shown, greyed out, so the group keeps its size
  * - `action`: a callback `(action, event)`, a URL string or a vue-router location object
  * - `target`: link target for a URL action, e.g. '_blank'
  * - `group`: neighbouring menu items of one group form a section; a line separates the sections
@@ -158,6 +171,14 @@ export default {
     isRoute(action) {
       return action.action !== null && typeof action.action === 'object'
     },
+    // A URL action that can be followed: a disabled one is a plain disabled button
+    isLink(action) {
+      return this.isUrl(action) && this.isEnabled(action)
+    },
+    isEnabled(action) {
+      const enabled = action.isEnabled
+      return typeof enabled === 'function' ? enabled(action) : enabled !== false
+    },
     actionLabel(action) {
       return action.title
     },
@@ -171,7 +192,7 @@ export default {
     },
     // A button with text is a light button; an icon-only one stays a link button
     inlineVariant(action) {
-      return this.showInlineText(action) ? 'light' : 'link'
+      return this.showInlineText(action) ? 'light' : 'link text-secondary'
     },
     showInlineText(action) {
       return this.inlineText || !action.icon
@@ -183,7 +204,7 @@ export default {
       return this.isRoute(action) ? this.$router.resolve(action.action).href : action.action
     },
     runCallback(action, event) {
-      if (this.isCallback(action)) action.action(action, event)
+      if (this.isCallback(action) && this.isEnabled(action)) action.action(action, event)
     },
     toggleButton() {
       return this.$refs.dropdown?.$refs.toggleButton

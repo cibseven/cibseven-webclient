@@ -45,7 +45,7 @@ export default {
           title: this.$t('process.exportInstances'),
           icon: 'mdi-download-outline',
           group: 'instances',
-          isVisible: () => this.hasInstances,
+          isEnabled: () => this.hasInstances,
           action: () => this.$emit('export-instances'),
         },
       ]

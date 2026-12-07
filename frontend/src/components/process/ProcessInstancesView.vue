@@ -90,43 +90,37 @@
               </div>
               <div class="flex-shrink-0 ms-2">
                 <ProcessDefinitionInstancesActionsGroup
-                  :has-instances="instances?.length > 0"
+                  :has-instances="hasInstances"
                   @export-instances="$emit('export-instances')" />
               </div>
             </div>
-            <template v-else>
-              <div class="col-7 p-3">
-                <div class="d-flex align-items-center">
-                  <SearchInput input-id="process-instances-search" size="sm" @update:model-value="value => onInput(value.trim())"/>
-                  <b-button size="sm" variant="light" @click="$refs.sortModal.show()" class="ms-1 border"><span class="mdi mdi-sort" style="line-height: initial"></span></b-button>
-                </div>
+            <div v-else class="col-12 p-3 d-flex align-items-center gap-3">
+              <div class="flex-grow-1 d-flex align-items-center" style="min-width: 0">
+                <SearchInput input-id="process-instances-search" size="sm" @update:model-value="value => onInput(value.trim())"/>
+                <b-button size="sm" variant="light" @click="$refs.sortModal.show()" class="ms-1 border"><span class="mdi mdi-sort" style="line-height: initial"></span></b-button>
               </div>
 
-              <div class="col-2 p-3 d-flex align-items-center">
-                <b-form-checkbox
-                  v-model="unfinishedFilter"
-                  class="ms-2 d-flex align-items-center"
-                  switch
-                  :title="$t('process-instance.onlyUnfinished.tooltip')"
-                >
-                {{ $t('process-instance.onlyUnfinished.title') }}
-                </b-form-checkbox>
-              </div>
+              <b-form-checkbox
+                v-model="unfinishedFilter"
+                class="flex-shrink-0 text-nowrap d-flex align-items-center"
+                switch
+                :title="$t('process-instance.onlyUnfinished.tooltip')"
+              >
+              {{ $t('process-instance.onlyUnfinished.title') }}
+              </b-form-checkbox>
 
-              <div v-if="selectedActivityId" class="col-2 p-3 d-flex align-items-center">
-                <RemovableBadge
-                  @on-remove="removeSelectedActivityBadge"
-                  :tooltip-remove="$t('process.activityIdBadge.remove')"
-                  :label="$t('process.activityIdBadge.title.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"
-                  :tooltip="$t('process.activityIdBadge.tooltip.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"/>
-              </div>
+              <RemovableBadge v-if="selectedActivityId"
+                @on-remove="removeSelectedActivityBadge"
+                :tooltip-remove="$t('process.activityIdBadge.remove')"
+                :label="$t('process.activityIdBadge.title.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"
+                :tooltip="$t('process.activityIdBadge.tooltip.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"/>
 
-              <div class="col-auto m-0 ms-auto p-0 pe-1 d-flex align-items-center">
+              <div class="flex-shrink-0">
                 <ProcessDefinitionInstancesActionsGroup
-                  :has-instances="instances?.length > 0"
+                  :has-instances="hasInstances"
                   @export-instances="$emit('export-instances')" />
               </div>
-            </template>
+            </div>
 
           </div>
           <InstancesTable ref="instancesTable"
@@ -354,6 +348,9 @@ export default {
     },
     ...mapGetters(['selectedActivityId', 'selectedActivityInstancesListMode']),
     ...mapGetters('instances', ['instances']),
+    hasInstances: function() {
+      return this.instances?.length > 0
+    },
   },
   methods: {
     ...mapActions(['clearActivitySelection', 'setHighlightedElement', 'setDiagramXml', 'clearHistoricActivityStatistics','loadHistoricActivityStatisticsForInstances', 'loadStatistics']),

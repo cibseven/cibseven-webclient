@@ -42,8 +42,13 @@ describe('ProcessDefinitionInstancesActionsGroup.vue', () => {
     expect(button.find('.mdi-download-outline').exists()).toBe(true)
   })
 
-  it('renders nothing when there are no instances to export', () => {
-    expect(createWrapper({ hasInstances: false }).find('[role="group"]').exists()).toBe(false)
+  // Disabled, not hidden: the instances are emptied on each reload, and the row must not reflow
+  it('disables the export when there are no instances to export', async () => {
+    const wrapper = createWrapper({ hasInstances: false })
+    const button = wrapper.find('.actions-group-button')
+    expect(button.attributes('disabled')).toBeDefined()
+    await button.trigger('click')
+    expect(wrapper.emitted('export-instances')).toBeUndefined()
   })
 
   it('emits the export of the instances for the parent, which holds them', async () => {
