@@ -19,7 +19,6 @@ package org.cibseven.webapp.providers;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +29,7 @@ import org.cibseven.webapp.auth.CIBUser;
 import org.cibseven.webapp.exception.ExpressionEvaluationException;
 import org.cibseven.webapp.exception.SystemException;
 import org.cibseven.webapp.exception.UnsupportedTypeException;
+import org.cibseven.webapp.providers.utils.ProcessDefinitionNameCache;
 import org.cibseven.webapp.rest.model.HistoryStatistics;
 import org.cibseven.webapp.rest.model.Process;
 import org.cibseven.webapp.rest.model.ProcessDiagram;
@@ -59,17 +59,7 @@ public interface IProcessProvider {
 	 * so every provider supports it; a provider with a batched query should override it.
 	 */
 	default Map<String, String> findProcessDefinitionNames(Collection<String> ids, CIBUser user) {
-		Map<String, String> names = new HashMap<>();
-		for (String id : ids) {
-			try {
-				Process process = findProcessById(id, Optional.of(false), user);
-				// HashMap, not Map.of: a nameless definition has a null name
-				if (process != null) names.put(id, process.getName());
-			} catch (RuntimeException e) {
-				// not readable or gone: the task simply shows no process name
-			}
-		}
-		return names;
+		return ProcessDefinitionNameCache.resolveOneByOne(ids, id -> findProcessById(id, Optional.of(false), user));
 	}
 	public Collection<ProcessInstance> findProcessesInstances(String key, CIBUser user);
 	public Collection<ProcessInstance> findCurrentProcessesInstances(Map<String, Object> data, Optional<Integer> firstResult, Optional<Integer> maxResults, CIBUser user);

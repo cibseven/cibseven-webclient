@@ -24,6 +24,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
+import org.cibseven.webapp.exception.AccessDeniedException;
+import org.cibseven.webapp.exception.NoObjectFoundException;
+import org.cibseven.webapp.exception.PermissionDeniedException;
+import org.cibseven.webapp.exception.SystemException;
+import org.cibseven.webapp.rest.model.Process;
 import org.cibseven.webapp.rest.model.Task;
 
 import lombok.extern.slf4j.Slf4j;
@@ -88,6 +93,34 @@ public class ProcessDefinitionNameCache {
 			String name = found.get(task.getProcessDefinitionId());
 			if (name != null && !name.isEmpty()) task.setProcessDefinitionName(name);
 		}
+	}
+
+	/**
+	 * Looks the names up one definition at a time, for providers without a batched query (the
+	 * default of {@code IProcessProvider.findProcessDefinitionNames}). A definition the user may
+	 * not read, or one that is gone, is left out. Any other failure is passed on, so the cache
+	 * logs it instead of every task silently losing its name.
+	 */
+	public static Map<String, String> resolveOneByOne(Collection<String> ids, Function<String, Process> findById) {
+		Map<String, String> names = new HashMap<>();
+		for (String id : ids) {
+			try {
+				Process process = findById.apply(id);
+				// HashMap, not Map.of: a nameless definition has a null name
+				if (process != null) names.put(id, process.getName());
+			} catch (RuntimeException e) {
+				if (!isUnreadableOrGone(e)) throw e instanceof SystemException se ? se : new SystemException(e);
+				log.debug("Process definition {} left out of the task list names: {}", id, e.toString());
+			}
+		}
+		return names;
+	}
+
+	static boolean isUnreadableOrGone(RuntimeException e) {
+		return e instanceof NoObjectFoundException || e instanceof PermissionDeniedException
+			|| e instanceof AccessDeniedException
+			// the embedded engine's own exception: this module cannot depend on the engine
+			|| "AuthorizationException".equals(e.getClass().getSimpleName());
 	}
 
 	int size() {

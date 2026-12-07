@@ -17,6 +17,7 @@
 package org.cibseven.webapp.providers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -27,6 +28,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.cibseven.webapp.auth.CIBUser;
+import org.cibseven.webapp.exception.NoObjectFoundException;
+import org.cibseven.webapp.exception.PermissionDeniedException;
 import org.cibseven.webapp.exception.SystemException;
 import org.cibseven.webapp.rest.model.Process;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,14 +65,43 @@ class IProcessProviderTest {
 			.isEqualTo(Map.of("order:1:aaa", "Order (v1)", "order:2:bbb", "Order (v2)"));
 	}
 
-	@Test
-	void findProcessDefinitionNames_leavesOutWhatCannotBeRead() {
-		doReturn(definition("order:1:aaa", "Order (v1)")).when(provider).findProcessById("order:1:aaa", Optional.of(false), user);
-		doThrow(new SystemException("not authorized")).when(provider).findProcessById("secret:1:bbb", Optional.of(false), user);
-		doReturn(null).when(provider).findProcessById("gone:1:ccc", Optional.of(false), user);
+	/** Stands in for the embedded engine's exception, which this module cannot depend on. */
+	static class AuthorizationException extends RuntimeException {
+		AuthorizationException(String message) { super(message); }
+	}
 
-		assertThat(provider.findProcessDefinitionNames(List.of("order:1:aaa", "secret:1:bbb", "gone:1:ccc"), user))
+	@Test
+	void findProcessDefinitionNames_leavesOutWhatCannotBeReadOrIsGone() {
+		doReturn(definition("order:1:aaa", "Order (v1)")).when(provider).findProcessById("order:1:aaa", Optional.of(false), user);
+		doThrow(new PermissionDeniedException("not authorized", new RuntimeException("403")))
+			.when(provider).findProcessById("secret:1:bbb", Optional.of(false), user);
+		// what the embedded engine throws when the provider calls itself, past its proxy
+		doThrow(new AuthorizationException("demo may not read secret:2:ccc"))
+			.when(provider).findProcessById("secret:2:ccc", Optional.of(false), user);
+		doThrow(new NoObjectFoundException("no definition gone:1:ddd")).when(provider).findProcessById("gone:1:ddd", Optional.of(false), user);
+		doReturn(null).when(provider).findProcessById("gone:2:eee", Optional.of(false), user);
+
+		assertThat(provider.findProcessDefinitionNames(
+			List.of("order:1:aaa", "secret:1:bbb", "secret:2:ccc", "gone:1:ddd", "gone:2:eee"), user))
 			.containsOnlyKeys("order:1:aaa");
+	}
+
+	@Test
+	void findProcessDefinitionNames_passesAnUnexpectedFailureOn() {
+		// an outage or a provider bug must reach the log, not leave every task silently without a name
+		doThrow(new IllegalStateException("engine broken")).when(provider).findProcessById("order:1:aaa", Optional.of(false), user);
+
+		assertThatThrownBy(() -> provider.findProcessDefinitionNames(List.of("order:1:aaa"), user))
+			.isInstanceOf(SystemException.class)
+			.hasCauseInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
+	void findProcessDefinitionNames_passesASystemExceptionOnUnwrapped() {
+		SystemException failure = new SystemException("No matching definition with id order:1:aaa");
+		doThrow(failure).when(provider).findProcessById("order:1:aaa", Optional.of(false), user);
+
+		assertThatThrownBy(() -> provider.findProcessDefinitionNames(List.of("order:1:aaa"), user)).isSameAs(failure);
 	}
 
 	@Test
