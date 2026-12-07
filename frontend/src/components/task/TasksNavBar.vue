@@ -137,8 +137,8 @@
               <div v-if="task.businessKey && $root.config.layout.showBusinessKey" class="d-flex align-items-center mb-1">
                 <HighlightedText :text="task.businessKey" :keyword="search" :title="$t('process.businessKey') + ': ' + task.businessKey" style="min-width: 0"/>
               </div>
-              <div v-if="getProcessName(task.processDefinitionId)" class="fw-normal h5"  style="min-width: 0">
-                {{ getProcessName(task.processDefinitionId) }}
+              <div v-if="getProcessName(task)" class="fw-normal h5"  style="min-width: 0">
+                {{ getProcessName(task) }}
               </div>
               <div class="d-flex align-items-center">
                 <div class="h6 fw-normal m-0" :title="formatDateForTooltips(task.created)">{{ getDateFormatted(task.created) }}</div><br>
@@ -572,12 +572,14 @@ export default {
         }
       }
     },
-    getProcessName: function(processDefinitionId) {
-      if (processDefinitionId === null || !this.$root.config.layout.showProcessName) return ''
-      const process = this.$store.state.process.list.find(item => {
-        return (item.id.split(':')[0] === processDefinitionId.split(':')[0])
-      })
-      return process && process.name ? process.name : ''
+    // The name of the task's own definition, not of the latest version of its key (CIB7-2246):
+    // the backend resolves it by processDefinitionId. The process list holds only the latest
+    // versions, so it can only stand in for a task whose definition is one of them.
+    getProcessName: function(task) {
+      if (!task?.processDefinitionId || !this.$root.config.layout.showProcessName) return ''
+      if (task.processDefinitionName) return task.processDefinitionName
+      const process = this.$store.state.process.list.find(item => item.id === task.processDefinitionId)
+      return process?.name ?? ''
     },
     dateFitsFilter: function(date, filter) {
       return filter && date
