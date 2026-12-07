@@ -202,16 +202,16 @@ public class VariableProviderTest {
 			+ "\"valueInfo\":{\"objectTypeName\":\"java.util.ArrayList\",\"serializationDataFormat\":\"application/x-java-serialized-object\"}},"
 			+ "{\"id\":\"v2\",\"name\":\"customer\",\"value\":\"{\\\"a\\\":1}\",\"type\":\"Object\","
 			+ "\"valueInfo\":{\"objectTypeName\":\"org.example.Customer\",\"serializationDataFormat\":\"application/json\"}}]");
-		engine.enqueueJson("[{\"id\":\"v1\",\"name\":\"list\",\"value\":[\"A\",\"B\",\"C\"],\"type\":\"Object\"}]");
+		engine.enqueueJson("{\"id\":\"v1\",\"name\":\"list\",\"value\":[\"A\",\"B\",\"C\"],\"type\":\"Object\"}");
 
 		List<Variable> variables =
 			List.copyOf(variableProvider.fetchProcessInstanceVariables("pi-1", new HashMap<>(), user));
 
 		assertThat(engine.takePath())
 			.isEqualTo("/variable-instance?processInstanceIdIn=pi-1&deserializeValues=false");
-		// the second call asks only for the java-serialized one
-		assertThat(engine.takePath())
-			.isEqualTo("/variable-instance?processInstanceIdIn=pi-1&deserializeValues=true&variableNameIn=list");
+		// the runtime query has no variableNameIn, so the java-serialized one is fetched by id
+		assertThat(engine.takePath()).isEqualTo("/variable-instance/v1?deserializeValue=true");
+		assertThat(engine.requestCount()).isEqualTo(2);
 		assertThat(variables.get(0).getValue()).isEqualTo("rO0ABXNy");
 		assertThat(variables.get(0).getValueDeserialized()).isEqualTo(List.of("A", "B", "C"));
 		assertThat(variables.get(1).getValueDeserialized()).isNull();
@@ -219,16 +219,21 @@ public class VariableProviderTest {
 
 	@Test
 	void fetchProcessInstanceVariables_stillListsWhenTheEngineCannotDeserializeAnObject() throws Exception {
-		engine.enqueueJson("[{\"id\":\"v1\",\"name\":\"list\",\"value\":\"rO0ABXNy\",\"type\":\"Object\","
-			+ "\"valueInfo\":{\"objectTypeName\":\"org.example.Missing\",\"serializationDataFormat\":\"application/x-java-serialized-object\"}}]");
+		engine.enqueueJson("[{\"id\":\"v1\",\"name\":\"broken\",\"value\":\"rO0ABXNy\",\"type\":\"Object\","
+			+ "\"valueInfo\":{\"objectTypeName\":\"org.example.Missing\",\"serializationDataFormat\":\"application/x-java-serialized-object\"}},"
+			+ "{\"id\":\"v2\",\"name\":\"list\",\"value\":\"rO0ABXNz\",\"type\":\"Object\","
+			+ "\"valueInfo\":{\"objectTypeName\":\"java.util.ArrayList\",\"serializationDataFormat\":\"application/x-java-serialized-object\"}}]");
 		engine.enqueueStatus(500, "{\"type\":\"ProcessEngineException\",\"message\":\"class not found\"}");
+		engine.enqueueJson("{\"id\":\"v2\",\"name\":\"list\",\"value\":[\"A\"],\"type\":\"Object\"}");
 
-		Collection<Variable> variables =
-			variableProvider.fetchProcessInstanceVariables("pi-1", new HashMap<>(), user);
+		List<Variable> variables =
+			List.copyOf(variableProvider.fetchProcessInstanceVariables("pi-1", new HashMap<>(), user));
 
-		assertThat(variables).hasSize(1);
-		assertThat(variables.iterator().next().getValue()).isEqualTo("rO0ABXNy");
-		assertThat(variables.iterator().next().getValueDeserialized()).isNull();
+		assertThat(variables).hasSize(2);
+		assertThat(variables.get(0).getValue()).isEqualTo("rO0ABXNy");
+		assertThat(variables.get(0).getValueDeserialized()).isNull();
+		// one object the engine cannot load does not hide the others
+		assertThat(variables.get(1).getValueDeserialized()).isEqualTo(List.of("A"));
 	}
 
 	@Test
@@ -262,6 +267,22 @@ public class VariableProviderTest {
 			.isEqualTo("/history/variable-instance?processInstanceIdIn=pi-1&deserializeValues=false");
 		assertThat(engine.requestCount()).isEqualTo(1);
 		assertThat(variables.iterator().next().getValueSerialized()).isEqualTo("{\"a\":1}");
+	}
+
+	@Test
+	void fetchProcessInstanceVariablesHistory_deserializesJavaSerializedObjectsById() throws Exception {
+		engine.enqueueJson("[{\"id\":\"h1\",\"name\":\"list\",\"value\":\"rO0ABXNy\",\"type\":\"Object\","
+			+ "\"valueInfo\":{\"objectTypeName\":\"java.util.ArrayList\",\"serializationDataFormat\":\"application/x-java-serialized-object\"}}]");
+		engine.enqueueJson("{\"id\":\"h1\",\"name\":\"list\",\"value\":[\"A\",\"B\"],\"type\":\"Object\"}");
+
+		VariableHistory variable =
+			variableProvider.fetchProcessInstanceVariablesHistory("pi-1", new HashMap<>(), user).iterator().next();
+
+		assertThat(engine.takePath())
+			.isEqualTo("/history/variable-instance?processInstanceIdIn=pi-1&deserializeValues=false");
+		assertThat(engine.takePath()).isEqualTo("/history/variable-instance/h1?deserializeValue=true");
+		assertThat(variable.getValue()).isEqualTo("rO0ABXNy");
+		assertThat(variable.getValueDeserialized()).isEqualTo(List.of("A", "B"));
 	}
 
 	@Test

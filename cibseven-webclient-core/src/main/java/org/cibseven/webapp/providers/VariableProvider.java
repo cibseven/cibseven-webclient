@@ -23,11 +23,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.apache.commons.io.IOUtils;
 import org.cibseven.webapp.NamedByteArrayDataSource;
 import org.cibseven.webapp.auth.CIBUser;
@@ -70,7 +68,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	private static final String SERIALIZATION_DATA_FORMAT_JSON = "application/json";
 	private static final String SERIALIZATION_DATA_FORMAT = "serializationDataFormat";
 	private static final String DESERIALIZE_VALUES = "deserializeValues";
-	private static final String VARIABLE_NAME_IN = "variableNameIn";
+	private static final String DESERIALIZE_VALUE = "deserializeValue";
 	private static final String TYPE_JSON = "Json";
 	private static final String TYPE_OBJECT = "Object";
 	private static final String VARIABLE_INSTANCE_PATH = "/variable-instance";
@@ -199,32 +197,27 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 				javaSerialized.add(variable);
 			}
 		}
-		if (!javaSerialized.isEmpty()) {
-			addDeserializedValues(uriBuilder, javaSerialized, user);
+		for (VariableHistory variable : javaSerialized) {
+			addDeserializedValue(path, variable, user);
 		}
 		return variables;
 	}
 
-	/** Java-serialized objects are only readable once the engine deserializes them. */
-	private void addDeserializedValues(UriComponentsBuilder uriBuilder, List<VariableHistory> variables, CIBUser user) {
-		String names = variables.stream().map(Variable::getName).distinct().collect(Collectors.joining(","));
-		uriBuilder.replaceQueryParam(DESERIALIZE_VALUES, "true");
-		uriBuilder.replaceQueryParam(VARIABLE_NAME_IN, names);
+	/**
+	 * Java-serialized objects are only readable once the engine deserializes them. Asked one by one: the
+	 * runtime query has no variableNameIn, and these objects are rarely more than a few per instance.
+	 */
+	private void addDeserializedValue(String path, VariableHistory variable, CIBUser user) {
+		String url = UriComponentsBuilder.fromUriString(getEngineRestUrl(user)).path(path).pathSegment(variable.getId())
+				.queryParam(DESERIALIZE_VALUE, "true").build().toUriString();
 		try {
-			VariableHistory[] response = doGet(uriBuilder.build().toUriString(), VariableHistory[].class, user, false).getBody();
-			if (response == null) {
-				return;
+			VariableHistory deserialized = doGet(url, VariableHistory.class, user, false).getBody();
+			if (deserialized != null) {
+				variable.setValueDeserialized(deserialized.getValue());
 			}
-			Map<String, Object> valuesById = new HashMap<>();
-			for (VariableHistory deserialized : response) {
-				if (deserialized.getId() != null && deserialized.getValue() != null) {
-					valuesById.put(deserialized.getId(), deserialized.getValue());
-				}
-			}
-			variables.forEach(variable -> variable.setValueDeserialized(valuesById.get(variable.getId())));
 		} catch (RuntimeException e) {
 			// the listing still works with the serialized value when the engine cannot load the class
-			log.debug("Could not deserialize object variables {}: {}", names, e.getMessage());
+			log.warn("Could not deserialize object variable {} ({}): {}", variable.getName(), variable.getId(), e.getMessage());
 		}
 	}
 
