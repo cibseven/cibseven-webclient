@@ -16,7 +16,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { BButton, BDropdown, BDropdownItem, BDropdownItemButton } from '@cib/common-frontend'
 import ProcessDefinitionActionsGroup from '@/components/process/action-group/ProcessDefinitionActionsGroup.vue'
@@ -160,37 +159,6 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
     })
     expect(find(wrapper, 'deepLink-audit')).toMatchObject({
       icon: 'mdi-checkbox-marked-circle-plus-outline', target: 'audit'
-    })
-  })
-
-  describe('ProcessActionsPlugin extension point', () => {
-    const pluginAction = { key: 'migrate', title: 'Migrate', action: vi.fn() }
-    const groupedAction = { key: 'own', title: 'Own group', group: 'custom', action: vi.fn() }
-    const Plugin = {
-      name: 'ProcessActionsPlugin',
-      props: ['process'],
-      emits: ['actions'],
-      mounted() { this.$emit('actions', [pluginAction, groupedAction]) },
-      template: '<div class="plugin-dialogs">{{ process.id }}</div>'
-    }
-    const withPlugin = {
-      ...ProcessDefinitionActionsGroup,
-      components: { ...ProcessDefinitionActionsGroup.components, ProcessActionsPlugin: Plugin }
-    }
-
-    it('renders the plugin with the process and puts its actions after the own ones, before the deep links', async () => {
-      const config = { deepLinks: { processDefinition: [{ id: 'report', type: 'button', url: 'https://example.org/report' }] } }
-      const wrapper = createWrapper({ component: withPlugin, config })
-      await nextTick()
-      expect(wrapper.find('.plugin-dialogs').text()).toBe('invoice:1:p1')
-      expect(keys(wrapper)).toEqual(['suspend', 'downloadBpmn', 'openModeler', 'showDeployment', 'migrate', 'own', 'deepLink-report'])
-      // A plugin action without a group gets its own, so a divider separates it from the built-in ones
-      expect(find(wrapper, 'migrate').group).toBe('plugin')
-      expect(find(wrapper, 'own').group).toBe('custom')
-    })
-
-    it('renders no plugin when none is added', () => {
-      expect(createWrapper().find('.plugin-dialogs').exists()).toBe(false)
     })
   })
 

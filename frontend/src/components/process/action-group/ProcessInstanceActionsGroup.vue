@@ -19,8 +19,6 @@
 <template>
   <div class="d-inline-block">
     <ActionsGroup :actions="actions" :pinned-buttons="1" :inline-text="true" :tooltip="$t('actionsGroup.tooltip.process-instance')" />
-    <component :is="ProcessInstanceActionsPlugin" v-if="ProcessInstanceActionsPlugin" :instance="instance" :process="process"
-      @actions="pluginActions = $event"></component>
 
     <ConfirmActionOnProcessInstanceModal ref="confirm"></ConfirmActionOnProcessInstanceModal>
     <SuccessAlert top="0" style="z-index: 1031" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
@@ -39,8 +37,7 @@ const ENDED_STATES = ['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINAT
 
 /**
  * The actions of a process instance (CIB7-2120): suspend or activate and stop a running
- * instance, delete the history of an ended one, the configured deep links and the actions of an
- * optional `ProcessInstanceActionsPlugin`.
+ * instance, delete the history of an ended one and the configured deep links.
  *
  * Each action is confirmed and done here; the parent is told what changed:
  * - `state-changed` with the new state, after suspend or activate
@@ -48,10 +45,8 @@ const ENDED_STATES = ['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINAT
  * - `instance-deleted`, after its history was deleted; the group then opens the instances of
  *   the definition, as the instance is gone
  *
- * Extension point: a `ProcessInstanceActionsPlugin` component added to this component (e.g. by
- * the EE overlay) is rendered with the props `instance` and `process` and emits `actions` with a
- * list of ActionsGroup actions, see ActionsGroup.vue. It renders no buttons of its own, only
- * what its actions need, such as dialogs.
+ * Extension point: a component that extends this one (e.g. EE's ProcessInstanceActionsGroupEE) overrides
+ * the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue.
  */
 export default {
   name: 'ProcessInstanceActionsGroup',
@@ -65,15 +60,7 @@ export default {
     // Its process definition
     process: { type: Object, required: true },
   },
-  data() {
-    return {
-      pluginActions: []
-    }
-  },
   computed: {
-    ProcessInstanceActionsPlugin() {
-      return this.$options.components?.ProcessInstanceActionsPlugin ?? null
-    },
     // A history instance has a state; a runtime one only tells whether it is suspended or ended
     state() {
       if (this.instance.state) return this.instance.state
@@ -100,7 +87,6 @@ export default {
           isVisible: () => ENDED_STATES.includes(this.state) && this.canDeleteHistoryProcessInstance(this.process),
           action: () => this.confirm(this.deleteHistory, 'process-instance.confirm.deleteHistoryInstance', 'confirm.delete'),
         },
-        ...this.pluginActions.map(action => ({ group: 'plugin', ...action })),
         ...this.deepLinkActions
       ]
     },

@@ -16,7 +16,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { BButton, BDropdown, BDropdownItem, BDropdownItemButton } from '@cib/common-frontend'
 import ProcessInstanceActionsGroup from '@/components/process/action-group/ProcessInstanceActionsGroup.vue'
@@ -198,37 +197,6 @@ describe('ProcessInstanceActionsGroup.vue', () => {
       tooltip: `deepLink.tooltip ${JSON.stringify({ text: 'audit', url })}`
     })
     expect(find(wrapper, 'deepLink-report')).toMatchObject({ icon: 'mdi-checkbox-marked-circle-plus-outline', target: 'report' })
-  })
-
-  describe('ProcessInstanceActionsPlugin extension point', () => {
-    const pluginAction = { key: 'modify', title: 'Modify', action: vi.fn() }
-    const groupedAction = { key: 'own', title: 'Own group', group: 'custom', action: vi.fn() }
-    const Plugin = {
-      name: 'ProcessInstanceActionsPlugin',
-      props: ['instance', 'process'],
-      emits: ['actions'],
-      mounted() { this.$emit('actions', [pluginAction, groupedAction]) },
-      template: '<div class="plugin-dialogs">{{ instance.id }} {{ process.key }}</div>'
-    }
-    const withPlugin = {
-      ...ProcessInstanceActionsGroup,
-      components: { ...ProcessInstanceActionsGroup.components, ProcessInstanceActionsPlugin: Plugin }
-    }
-
-    it('renders the plugin with the instance and the process and puts its actions before the deep links', async () => {
-      const config = { deepLinks: { processInstance: [{ id: 'audit', type: 'button', url: 'https://example.org/audit' }] } }
-      const wrapper = createWrapper({ component: withPlugin, config })
-      await nextTick()
-      expect(wrapper.find('.plugin-dialogs').text()).toBe('pi1 invoice')
-      expect(visibleKeys(wrapper)).toEqual(['suspendInstance', 'stopInstance', 'modify', 'own', 'deepLink-audit'])
-      // A plugin action without a group gets its own, so a divider separates it from the built-in ones
-      expect(find(wrapper, 'modify').group).toBe('plugin')
-      expect(find(wrapper, 'own').group).toBe('custom')
-    })
-
-    it('renders no plugin when none is added', () => {
-      expect(createWrapper().find('.plugin-dialogs').exists()).toBe(false)
-    })
   })
 
   // With the real ActionsGroup: nothing is pinned, so both actions are in the menu

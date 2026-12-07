@@ -19,7 +19,6 @@
 <template>
   <div class="d-inline-block">
     <ActionsGroup :actions="actions" :pinned-buttons="1" :inline-text="true" :tooltip="$t('actionsGroup.tooltip.process-definition')" />
-    <component :is="ProcessActionsPlugin" v-if="ProcessActionsPlugin" :process="process" @actions="pluginActions = $event"></component>
 
     <ConfirmDialog ref="confirmActivate" @ok="setSuspended(false)" :ok-title="$t('process-instance.jobDefinitions.activate')">
       <p>{{ $t('process.confirm.activate') }}</p>
@@ -47,17 +46,14 @@ import { getDeepLinkEntries, resolveDeepLinkLabel, buildDeepLinkUrl, processDefi
 
 /**
  * The actions of a process definition (CIB7-2120): suspend or activate, download the BPMN,
- * open it in the modeler, show the deployment, the configured deep links and the actions of an
- * optional `ProcessActionsPlugin`. The actions on its instances are in
- * ProcessDefinitionInstancesActionsGroup.
+ * open it in the modeler, show the deployment and the configured deep links. The actions on its
+ * instances are in ProcessDefinitionInstancesActionsGroup.
  *
  * Suspend and activate are confirmed and done here; `state-changed` then tells the parent, as
  * the instances changed their state too.
  *
- * Extension point: a `ProcessActionsPlugin` component added to this component (e.g. by the
- * EE overlay) is rendered with the prop `process` and emits `actions` with a list of
- * ActionsGroup actions, see ActionsGroup.vue. It renders no buttons of its own, only what
- * its actions need, such as dialogs.
+ * Extension point: a component that extends this one (e.g. EE's ProcessDefinitionActionsGroupEE) overrides
+ * the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue.
  */
 export default {
   name: 'ProcessDefinitionActionsGroup',
@@ -68,15 +64,7 @@ export default {
   props: {
     process: { type: Object, required: true },
   },
-  data() {
-    return {
-      pluginActions: []
-    }
-  },
   computed: {
-    ProcessActionsPlugin() {
-      return this.$options.components?.ProcessActionsPlugin ?? null
-    },
     actions() {
       return [
         this.stateAction,
@@ -99,7 +87,6 @@ export default {
           group: 'process',
           action: { path: '/seven/auth/deployments/' + this.process.deploymentId },
         },
-        ...this.pluginActions.map(action => ({ group: 'plugin', ...action })),
         ...this.deepLinkActions
       ]
     },
