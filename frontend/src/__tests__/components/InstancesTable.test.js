@@ -15,52 +15,76 @@
  *  limitations under the License.
  */
 import { describe, it, expect, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createStore } from 'vuex'
 import InstancesTable from '@/components/process/tables/InstancesTable.vue'
 
 describe('InstancesTable', () => {
-  describe('hasStopInstanceButton', () => {
-    const context = (allowed = true) => ({ canDeleteRuntimeProcessInstance: vi.fn(() => allowed) })
-    const instance = (state) => ({ id: 'pi-1', processDefinitionKey: 'order-process', state })
+  // The actions of a row are a ProcessInstanceActionsGroup with has-view-action, see its tests
+  describe('row actions', () => {
+    // FlowTable renders the actions cell of each row; the row group is a stub that records its props
+    it('renders ProcessInstanceActionsGroup with "View" in each row, wired to the table', async () => {
+      const instances = [
+        { id: 'pi-1', state: 'ACTIVE', processDefinitionKey: 'invoice', processDefinitionVersion: 2, incidents: [] },
+        { id: 'pi-2', state: 'COMPLETED', processDefinitionKey: 'invoice', processDefinitionVersion: 2, tenantId: 't1', incidents: [] }
+      ]
+      const process = { id: 'invoice:2:p1', key: 'invoice', version: 2 }
+      const showSuccess = vi.fn()
+      const store = createStore({ modules: { instances: {
+        namespaced: true,
+        getters: { instances: () => instances },
+        actions: { loadInstances: () => [], resetInstances: () => {} }
+      } } })
+      const wrapper = mount(InstancesTable, {
+        props: { process },
+        global: {
+          plugins: [store],
+          mocks: {
+            $t: key => key,
+            $route: { query: { q: 'x' } },
+            config: {}
+          },
+          stubs: {
+            FlowTable: { props: ['items'], template: '<div><div v-for="item in items" :key="item.id"><slot name="cell(actions)" :item="item" /></div></div>' },
+            ProcessInstanceActionsGroup: { name: 'ProcessInstanceActionsGroup', props: { instance: Object, process: Object, hasViewAction: Boolean }, template: '<button class="group-button"></button>' },
+            SuccessAlert: { name: 'SuccessAlert', methods: { show: showSuccess }, template: '<div></div>' },
+            BWaitingBox: true
+          }
+        }
+      })
+      const groups = wrapper.findAllComponents({ name: 'ProcessInstanceActionsGroup' })
+      expect(groups).toHaveLength(2)
+      expect(groups[1].props()).toEqual({ instance: instances[1], process, hasViewAction: true })
 
-    it.each(['ACTIVE', 'SUSPENDED'])('is shown for a %s instance the user may delete', (state) => {
-      const vm = context()
-      expect(InstancesTable.methods.hasStopInstanceButton.call(vm, instance(state))).toBe(true)
-      expect(vm.canDeleteRuntimeProcessInstance).toHaveBeenCalledWith('pi-1', 'order-process')
+      // the row opens the instance on a click: a click on the actions must not reach it
+      const onRowClick = vi.fn()
+      wrapper.element.addEventListener('click', onRowClick)
+      await wrapper.findAll('.group-button')[0].trigger('click')
+      expect(onRowClick).not.toHaveBeenCalled()
+
+      groups[0].vm.$emit('state-changed', 'SUSPENDED')
+      expect(instances[0].state).toBe('SUSPENDED')
+
+      expect(showSuccess).not.toHaveBeenCalled()
+      groups[1].vm.$emit('instance-deleted')
+      expect(wrapper.emitted('instance-deleted')).toHaveLength(1)
+      expect(showSuccess).toHaveBeenCalledOnce()
+      wrapper.unmount()
     })
 
-    it('is hidden without the permission to delete the instance', () => {
-      expect(InstancesTable.methods.hasStopInstanceButton.call(context(false), instance('ACTIVE'))).toBe(false)
+    it('shows the new state of a suspended or activated instance in its row', () => {
+      const instance = { id: 'pi-1', state: 'ACTIVE' }
+      InstancesTable.methods.onStateChanged.call({}, instance, 'SUSPENDED')
+      expect(instance.state).toBe('SUSPENDED')
     })
 
-    it.each(['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINATED'])('is hidden for a %s instance', (state) => {
-      const vm = context()
-      expect(InstancesTable.methods.hasStopInstanceButton.call(vm, instance(state))).toBe(false)
-      expect(vm.canDeleteRuntimeProcessInstance).not.toHaveBeenCalled()
-    })
-  })
-
-  describe.each([
-    ['hasSuspendInstanceButton', 'ACTIVE'],
-    ['hasActivateInstanceButton', 'SUSPENDED'],
-  ])('%s', (method, shownState) => {
-    const context = (allowed = true) => ({ canSuspendProcessInstance: vi.fn(() => allowed) })
-    const instance = (state) => ({ id: 'pi-1', processDefinitionKey: 'order-process', state })
-
-    it(`is shown for a ${shownState} instance the user may suspend`, () => {
-      const vm = context()
-      expect(InstancesTable.methods[method].call(vm, instance(shownState))).toBe(true)
-      expect(vm.canSuspendProcessInstance).toHaveBeenCalledWith('pi-1', 'order-process')
-    })
-
-    it('is hidden without the permission to suspend the instance', () => {
-      expect(InstancesTable.methods[method].call(context(false), instance(shownState))).toBe(false)
-    })
-
-    it.each(['ACTIVE', 'SUSPENDED', 'COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINATED']
-      .filter(state => state !== shownState))('is hidden for a %s instance', (state) => {
-      const vm = context()
-      expect(InstancesTable.methods[method].call(vm, instance(state))).toBe(false)
-      expect(vm.canSuspendProcessInstance).not.toHaveBeenCalled()
+    it('loads the list again, tells the parent and shows the success, after an instance was stopped or its history deleted', () => {
+      const vm = { $emit: vi.fn(), resetPagination: vi.fn(), loadInstancesData: vi.fn(), $refs: { success: { show: vi.fn() } } }
+      InstancesTable.methods.onInstanceRemoved.call(vm)
+      expect(vm.$emit).toHaveBeenCalledWith('instance-deleted')
+      expect(vm.resetPagination).toHaveBeenCalled()
+      expect(vm.loadInstancesData).toHaveBeenCalled()
+      expect(vm.$refs.success.show).toHaveBeenCalled()
     })
   })
 

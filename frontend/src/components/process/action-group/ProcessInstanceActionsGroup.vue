@@ -18,7 +18,7 @@
 -->
 <template>
   <div class="d-inline-block">
-    <ActionsGroup :actions="actions" :pinned-buttons="1" :inline-text="true" :tooltip="$t('actionsGroup.tooltip.process-instance')" />
+    <ActionsGroup :actions="actions" v-bind="actionsGroupOptions" :tooltip="$t('actionsGroup.tooltip.process-instance')" />
 
     <ConfirmActionOnProcessInstanceModal ref="confirm"></ConfirmActionOnProcessInstanceModal>
     <SuccessAlert top="0" style="z-index: 1031" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
@@ -39,14 +39,21 @@ const ENDED_STATES = ['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINAT
  * The actions of a process instance (CIB7-2120): suspend or activate and stop a running
  * instance, delete the history of an ended one and the configured deep links.
  *
+ * It is used in the header of the instance page, and with `has-view-action` in the rows of
+ * InstancesTable: there it leads with "View", which opens the instance, and shows "View", the
+ * state action and the end action as icon buttons, as the rows did before; the deep links go
+ * into a three-dots menu.
+ *
  * Each action is confirmed and done here; the parent is told what changed:
  * - `state-changed` with the new state, after suspend or activate
  * - `instance-stopped`, after the runtime instance was deleted; its history stays
- * - `instance-deleted`, after its history was deleted; the group then opens the instances of
- *   the definition, as the instance is gone
+ * - `instance-deleted`, after its history was deleted; when the page of the instance is open,
+ *   the group then opens the instances of the definition, as the instance is gone
  *
- * Extension point: a component that extends this one (e.g. EE's ProcessInstanceActionsGroupEE) overrides
- * the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue.
+ * Extension points for a component that extends this one (e.g. EE's ProcessInstanceActionsGroupEE):
+ * - the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue
+ * - the computed `is<Action>Visible` (suspend, activate, stop, delete history): when an action is offered
+ * - the computed `actionsGroupOptions`: how ActionsGroup shows them
  */
 export default {
   name: 'ProcessInstanceActionsGroup',
@@ -59,6 +66,8 @@ export default {
     instance: { type: Object, required: true },
     // Its process definition
     process: { type: Object, required: true },
+    // Lead with a "View" action that opens the instance, for a list of instances
+    hasViewAction: { type: Boolean, default: false },
   },
   computed: {
     // A history instance has a state; a runtime one only tells whether it is suspended or ended
@@ -70,37 +79,91 @@ export default {
     isRunning() {
       return ['ACTIVE', 'SUSPENDED'].includes(this.state)
     },
+    // The props of ActionsGroup that set how the actions are shown: in a list, "View", the state
+    // and the end action are icon buttons; in the header, the first action is a button with text
+    actionsGroupOptions() {
+      return this.hasViewAction
+        ? { pinnedButtons: 3, inlineText: false, toggleSize: 'sm' }
+        : { pinnedButtons: 1, inlineText: true }
+    },
+    // Suspend or activate, then stop or delete the history: the state of the instance shows one of
+    // each pair at most, as in the rows of the instances table before (CIB7-2120)
     actions() {
       return [
-        this.stateAction,
-        { key: 'stopInstance',
-          title: this.$t('process.stopInstance'),
-          icon: 'mdi-stop-circle-outline',
-          group: 'instance',
-          isVisible: () => this.isRunning && this.canDeleteRuntimeProcessInstance(this.instance.id, this.process.key),
-          action: () => this.confirm(this.stopInstance, 'process-instance.confirm.stopInstance'),
-        },
-        { key: 'deleteHistoryInstance',
-          title: this.$t('process.deleteHistoryInstance'),
-          icon: 'mdi-delete-outline',
-          group: 'instance',
-          isVisible: () => ENDED_STATES.includes(this.state) && this.canDeleteHistoryProcessInstance(this.process),
-          action: () => this.confirm(this.deleteHistory, 'process-instance.confirm.deleteHistoryInstance', 'confirm.delete'),
-        },
+        ...(this.hasViewAction ? [this.viewAction] : []),
+        ...(this.isSuspendVisible ? [this.suspendAction] : []),
+        ...(this.isActivateVisible ? [this.activateAction] : []),
+        ...(this.isStopVisible ? [this.stopAction] : []),
+        ...(this.isDeleteHistoryVisible ? [this.deleteHistoryAction] : []),
         ...this.deepLinkActions
       ]
     },
-    stateAction() {
-      const canSuspend = () => this.canSuspendProcessInstance(this.instance.id, this.process.key)
-      return this.state === 'SUSPENDED'
-        ? { key: 'activateInstance', title: this.$t('process.activateInstance'), icon: 'mdi-play-circle-outline',
-          group: 'instance', isVisible: canSuspend,
-          action: () => this.confirm(() => this.setSuspended(false), 'process-instance.confirm.activate',
-            'process-instance.jobDefinitions.activate') }
-        : { key: 'suspendInstance', title: this.$t('process.suspendInstance'), icon: 'mdi-pause-circle-outline',
-          group: 'instance', isVisible: () => this.state === 'ACTIVE' && canSuspend(),
-          action: () => this.confirm(() => this.setSuspended(true), 'process-instance.confirm.suspend',
-            'process-instance.jobDefinitions.suspend') }
+    isSuspendVisible() {
+      return this.state === 'ACTIVE' && this.canSuspendProcessInstance(this.instance.id, this.process.key)
+    },
+    isActivateVisible() {
+      return this.state === 'SUSPENDED' && this.canSuspendProcessInstance(this.instance.id, this.process.key)
+    },
+    isStopVisible() {
+      return this.isRunning && this.canDeleteRuntimeProcessInstance(this.instance.id, this.process.key)
+    },
+    isDeleteHistoryVisible() {
+      return ENDED_STATES.includes(this.state) && this.canDeleteHistoryProcessInstance(this.process)
+    },
+    viewAction() {
+      return {
+        key: 'showInstance',
+        title: this.$t('process.showInstance'),
+        icon: 'mdi-eye-outline',
+        group: 'view',
+        action: {
+          name: 'process',
+          params: { processKey: this.process.key, versionIndex: this.process.version, instanceId: this.instance.id },
+          query: {
+            ...this.$route.query,
+            ...(this.instance.tenantId ? { tenantId: this.instance.tenantId } : {}),
+            tab: 'variables'
+          }
+        }
+      }
+    },
+    suspendAction() {
+      return {
+        key: 'suspendInstance',
+        title: this.$t('process.suspendInstance'),
+        icon: 'mdi-pause-circle-outline',
+        group: 'instance',
+        action: () => this.confirm(() => this.setSuspended(true), 'process-instance.confirm.suspend',
+          'process-instance.jobDefinitions.suspend')
+      }
+    },
+    activateAction() {
+      return {
+        key: 'activateInstance',
+        title: this.$t('process.activateInstance'),
+        icon: 'mdi-play-circle-outline',
+        group: 'instance',
+        action: () => this.confirm(() => this.setSuspended(false), 'process-instance.confirm.activate',
+          'process-instance.jobDefinitions.activate')
+      }
+    },
+    stopAction() {
+      return {
+        key: 'stopInstance',
+        title: this.$t('process.stopInstance'),
+        icon: 'mdi-stop-circle-outline',
+        group: 'instance',
+        action: () => this.confirm(this.stopInstance, 'process-instance.confirm.stopInstance')
+      }
+    },
+    deleteHistoryAction() {
+      return {
+        key: 'deleteHistoryInstance',
+        title: this.$t('process.deleteHistoryInstance'),
+        icon: 'mdi-delete-outline',
+        group: 'instance',
+        action: () => this.confirm(this.deleteHistory, 'process-instance.confirm.deleteHistoryInstance', 'confirm.delete')
+      }
     },
     deepLinkParams() {
       return processInstanceDeepLinkParams(this.instance, this.process, this.currentLanguage())
@@ -146,8 +209,12 @@ export default {
     },
     deleteHistory() {
       const process = this.process
+      const instanceId = this.instance.id
       return HistoryService.deleteProcessInstanceFromHistory(this.instance.id).then(() => {
         this.$emit('instance-deleted')
+        // The instance is gone, so its page cannot stay open: the instances of its definition are
+        // opened. A list of instances stays, and loads them again.
+        if (this.$route.params.instanceId !== instanceId) return
         this.$router.push({
           path: `/seven/auth/process/${process.key}/${process.version}`,
           query: { ...(process.tenantId ? { tenantId: process.tenantId } : {}), tab: 'instances' }

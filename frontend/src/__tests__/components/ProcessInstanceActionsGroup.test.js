@@ -42,19 +42,20 @@ const confirmLast = () => {
 
 // The component reads $root.config. Mounted directly, $root is the component itself, so the
 // config is provided as a global property (mock), which its proxy falls back to.
-function createWrapper({ instance = ACTIVE, config = {}, component = ProcessInstanceActionsGroup } = {}) {
+function createWrapper({ instance = ACTIVE, config = {}, component = ProcessInstanceActionsGroup, props = {}, route = { params: {}, query: {} } } = {}) {
   return mount(component, {
-    props: { instance, process: PROCESS },
+    props: { instance, process: PROCESS, ...props },
     global: {
       mocks: {
         $t: (key, params) => params ? `${key} ${JSON.stringify(params)}` : key,
         $router: { push: vi.fn() },
+        $route: route,
         user: { id: 'demo', permissions: {} }, config: { authorizationEnabled: false, permissions: {}, ...config }
       },
       provide: { currentLanguage: () => 'en' },
       stubs: {
         ConfirmActionOnProcessInstanceModal: ConfirmModal, SuccessAlert,
-        ActionsGroup: { name: 'ActionsGroup', props: ['actions', 'pinnedButtons', 'inlineText', 'tooltip'], template: '<div></div>' }
+        ActionsGroup: { name: 'ActionsGroup', props: ['actions', 'pinnedButtons', 'inlineText', 'toggleSize', 'tooltip'], template: '<div></div>' }
       }
     }
   })
@@ -63,10 +64,8 @@ function createWrapper({ instance = ACTIVE, config = {}, component = ProcessInst
 const groupProps = (wrapper) => wrapper.findComponent({ name: 'ActionsGroup' }).props()
 const actions = (wrapper) => groupProps(wrapper).actions
 const find = (wrapper, key) => actions(wrapper).find(action => action.key === key)
-// What ActionsGroup shows: the actions whose isVisible is not set or true
-const visibleKeys = (wrapper) => actions(wrapper)
-  .filter(action => typeof action.isVisible !== 'function' || action.isVisible())
-  .map(action => action.key)
+// The group passes only the actions it offers, so ActionsGroup shows all of them
+const visibleKeys = (wrapper) => actions(wrapper).map(action => action.key)
 
 // The permission checks of permissionsMixin, replaced by the component's own methods
 const withPermissions = (permissions) => ({
@@ -98,7 +97,16 @@ describe('ProcessInstanceActionsGroup.vue', () => {
   })
 
   it('puts all its own actions in one group', () => {
-    expect(actions(createWrapper()).map(action => action.group)).toEqual(['instance', 'instance', 'instance'])
+    expect(actions(createWrapper()).map(action => action.group)).toEqual(['instance', 'instance'])
+  })
+
+  // The visibility is decided by the group (`is<Action>Visible`), not by ActionsGroup
+  it.each([
+    ['an active', { id: 'pi1', state: 'ACTIVE' }],
+    ['a suspended', { id: 'pi1', state: 'SUSPENDED' }],
+    ['a completed', { id: 'pi1', state: 'COMPLETED' }]
+  ])('passes its actions without isVisible for %s instance', (_, instance) => {
+    expect(actions(createWrapper({ instance })).every(action => action.isVisible === undefined)).toBe(true)
   })
 
   it.each([
@@ -162,7 +170,8 @@ describe('ProcessInstanceActionsGroup.vue', () => {
     const wrapper = mount(ProcessInstanceActionsGroup, {
       props: { instance: { id: 'pi1', state: 'COMPLETED' }, process: { ...PROCESS, tenantId } },
       global: {
-        mocks: { $t: key => key, $router: { push: vi.fn() }, user: { id: 'demo', permissions: {} }, config: { authorizationEnabled: false, permissions: {} } },
+        mocks: { $t: key => key, $router: { push: vi.fn() }, $route: { params: { instanceId: 'pi1' }, query: {} },
+          user: { id: 'demo', permissions: {} }, config: { authorizationEnabled: false, permissions: {} } },
         provide: { currentLanguage: () => 'en' },
         stubs: { ConfirmActionOnProcessInstanceModal: ConfirmModal, SuccessAlert,
           ActionsGroup: { name: 'ActionsGroup', props: ['actions'], template: '<div></div>' } }
@@ -219,5 +228,44 @@ describe('ProcessInstanceActionsGroup.vue', () => {
       .toEqual(['process.suspendInstance', 'process.stopInstance'])
     expect(wrapper.find('.actions-group-menu').exists()).toBe(false)
     wrapper.unmount()
+  })
+
+  describe('with has-view-action, in a list of instances', () => {
+    const ROUTE = { params: {}, query: { q: 'x' } }
+    const listWrapper = (options = {}) => createWrapper({ props: { hasViewAction: true }, route: ROUTE, ...options })
+
+    it('leads with "View", a link to the instance page that keeps the query of the list', () => {
+      const wrapper = listWrapper({ instance: { ...ACTIVE, tenantId: 't1' } })
+      expect(actions(wrapper).map(action => action.key)).toEqual(['showInstance', 'suspendInstance', 'stopInstance'])
+      expect(find(wrapper, 'showInstance')).toMatchObject({
+        title: 'process.showInstance', icon: 'mdi-eye-outline',
+        action: {
+          name: 'process',
+          params: { processKey: 'invoice', versionIndex: 2, instanceId: 'pi1' },
+          query: { q: 'x', tenantId: 't1', tab: 'variables' }
+        }
+      })
+      expect(find(wrapper, 'showInstance').isVisible).toBeUndefined()
+    })
+
+    it('has no "View" without the property', () => {
+      expect(find(createWrapper(), 'showInstance')).toBeUndefined()
+    })
+
+    // As in the rows before: "View", suspend or activate, and stop or delete; the deep links go behind the three dots
+    it('pins "View" and the two instance actions as icon buttons, with the small toggle', () => {
+      expect(groupProps(listWrapper())).toMatchObject({ pinnedButtons: 3, inlineText: false, toggleSize: 'sm' })
+    })
+
+    // The list already shows the instances of the definition, and loads them again
+    it('stays in the list once the history is deleted', async () => {
+      HistoryService.deleteProcessInstanceFromHistory.mockResolvedValue()
+      const wrapper = listWrapper({ instance: { id: 'pi1', state: 'COMPLETED' } })
+      find(wrapper, 'deleteHistoryInstance').action()
+      await confirmLast()
+      await flushPromises()
+      expect(wrapper.emitted('instance-deleted')).toHaveLength(1)
+      expect(wrapper.vm.$router.push).not.toHaveBeenCalled()
+    })
   })
 })
