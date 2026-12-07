@@ -81,11 +81,18 @@
         <template v-if="isInstancesView">
           <div ref="filterTable" class="d-flex w-100 m-0 p-0">
 
-            <div v-if="ProcessInstancesSearchBoxPlugin" class="col-12 p-2">
-              <component :is="ProcessInstancesSearchBoxPlugin"
-                :query="computedFilter"
-                @change-query-object="changeFilter"
-              ></component>
+            <div v-if="ProcessInstancesSearchBoxPlugin" class="col-12 p-2 d-flex align-items-start">
+              <div class="flex-grow-1" style="min-width: 0">
+                <component :is="ProcessInstancesSearchBoxPlugin"
+                  :query="computedFilter"
+                  @change-query-object="changeFilter"
+                ></component>
+              </div>
+              <div class="flex-shrink-0 ms-2">
+                <ProcessDefinitionInstancesActionsGroup
+                  :has-instances="instances?.length > 0"
+                  @export-instances="$emit('export-instances')" />
+              </div>
             </div>
             <template v-else>
               <div class="col-7 p-3">
@@ -119,7 +126,6 @@
                   :has-instances="instances?.length > 0"
                   @export-instances="$emit('export-instances')" />
               </div>
-
             </template>
 
           </div>
