@@ -41,7 +41,13 @@
     <b-dropdown v-if="menuActions.length > 0" ref="dropdown" class="actions-group-menu" variant="light" toggle-class="btn-sm"
       no-caret right :label="toggleLabel" @shown="onShown" @hidden="onHidden" @keydown="onToggleKeydown">
       <template #button-content>
-        <span :class="[iconClass(icon), 'me-1']" :title="toggleTooltip" aria-hidden="true"></span>{{ toggleLabel }}
+        <template v-if="toogleSize === 'sm'">
+          <span :class="[iconClass(icon), 'me-1']" :title="toggleTooltip" aria-hidden="true"></span>
+        </template>
+        <template v-else>
+          {{ toggleLabel }}
+          <span :class="['mdi mdi-18px ms-1', menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down']" aria-hidden="true"></span>
+        </template>
       </template>
       <li v-for="section in menuSections" :key="actionKey(section[0])" class="actions-group-section" role="none">
         <ul class="list-unstyled m-0" role="group">
@@ -95,7 +101,8 @@ export default {
     tooltip: { type: String, default: null },
     icon: { type: String, default: 'mdi-dots-vertical' },
     // Show the title next to the icon of the inline buttons
-    inlineText: { type: Boolean, default: false }
+    inlineText: { type: Boolean, default: false },
+    toogleSize: { type: String, default: 'lg' }
   },
   data() {
     return {

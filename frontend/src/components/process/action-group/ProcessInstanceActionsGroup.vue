@@ -18,7 +18,7 @@
 -->
 <template>
   <div class="d-inline-block">
-    <ActionsGroup :actions="actions" :pinned-buttons="0" :inline-text="true" :tooltip="$t('actionsGroup.tooltip.process-instance')" />
+    <ActionsGroup :actions="actions" :pinned-buttons="1" :inline-text="true" :tooltip="$t('actionsGroup.tooltip.process-instance')" />
     <component :is="ProcessInstanceActionsPlugin" v-if="ProcessInstanceActionsPlugin" :instance="instance" :process="process"
       @actions="pluginActions = $event"></component>
 

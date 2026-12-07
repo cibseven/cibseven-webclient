@@ -18,7 +18,7 @@
 -->
 <template>
   <div class="d-inline-block">
-    <ActionsGroup :actions="actions" :pinned-buttons="0" :inline-text="true" :tooltip="$t('actionsGroup.tooltip.process-definition')" />
+    <ActionsGroup :actions="actions" :pinned-buttons="1" :inline-text="true" :tooltip="$t('actionsGroup.tooltip.process-definition')" />
     <component :is="ProcessActionsPlugin" v-if="ProcessActionsPlugin" :process="process" @actions="pluginActions = $event"></component>
 
     <ConfirmDialog ref="confirmActivate" @ok="setSuspended(false)" :ok-title="$t('process-instance.jobDefinitions.activate')">

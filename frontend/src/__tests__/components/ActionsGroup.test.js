@@ -221,6 +221,25 @@ describe('ActionsGroup.vue', () => {
       expect(icon.attributes('title')).toBe('Actions of invoice.bpmn')
     })
 
+    it('shows a chevron after the text that points down when closed and up when open', async () => {
+      createWrapper({ actions: actionsOf(2) })
+      const chevron = () => toggle(wrapper).findAll('.mdi').at(-1)
+      expect(chevron().classes()).toEqual(expect.arrayContaining(['mdi-chevron-down', 'ms-1']))
+      expect(chevron().classes()).not.toContain('mdi-chevron-up')
+      expect(chevron().attributes('aria-hidden')).toBe('true')
+
+      await toggle(wrapper).trigger('click')
+      await nextTick()
+      expect(isOpen(wrapper)).toBe(true)
+      expect(chevron().classes()).toContain('mdi-chevron-up')
+      expect(chevron().classes()).not.toContain('mdi-chevron-down')
+
+      await toggle(wrapper).trigger('click')
+      await nextTick()
+      expect(isOpen(wrapper)).toBe(false)
+      expect(chevron().classes()).toContain('mdi-chevron-down')
+    })
+
     it('puts every item in an li with role none, inside the role menu list', () => {
       createWrapper({ actions: [...actionsOf(1), { title: 'Link', action: 'https://example.org/' }] })
       const menu = wrapper.find('.dropdown-menu')
