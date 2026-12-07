@@ -170,6 +170,19 @@ public class ProcessProvider extends SevenProviderBase implements IProcessProvid
 	}	
 
 	@Override
+	public Map<String, String> findProcessDefinitionNames(Collection<String> ids, CIBUser user) {
+		// one query for all ids; not pre-encoded: doGet(..., false) quotes the query itself
+		String url = getEngineRestUrl(user) + "/process-definition?processDefinitionIdIn=" + String.join(",", ids)
+			+ "&firstResult=0&maxResults=" + ids.size();
+		Process[] definitions = ((ResponseEntity<Process[]>) doGet(url, Process[].class, user, false)).getBody();
+		Map<String, String> names = new HashMap<>();
+		if (definitions != null) {
+			for (Process definition : definitions) names.put(definition.getId(), definition.getName());
+		}
+		return names;
+	}
+
+	@Override
 	public Process findProcessByDefinitionKey(String key, String tenantId, CIBUser user) {
 		String url = getEngineRestUrl(user) + "/process-definition/key/" + key;
 		url += tenantId != null ? ("/tenant-id/" + tenantId) : "";

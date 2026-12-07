@@ -19,6 +19,7 @@ package org.cibseven.webapp.providers;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,6 +52,25 @@ public interface IProcessProvider {
 	public Process findProcessByDefinitionKey(String key, String tenantId, CIBUser user);
 	public Collection<Process> findProcessVersionsByDefinitionKey(String key, String tenantId, Optional<Boolean> lazyLoad, CIBUser user);
 	public Process findProcessById(String id, Optional<Boolean> extraInfo, CIBUser user) throws SystemException;
+
+	/**
+	 * The names of the given process definitions, as id → name (CIB7-2246). Ids the user may not
+	 * read, or that no longer exist, are left out. This default looks the definitions up one by one,
+	 * so every provider supports it; a provider with a batched query should override it.
+	 */
+	default Map<String, String> findProcessDefinitionNames(Collection<String> ids, CIBUser user) {
+		Map<String, String> names = new HashMap<>();
+		for (String id : ids) {
+			try {
+				Process process = findProcessById(id, Optional.of(false), user);
+				// HashMap, not Map.of: a nameless definition has a null name
+				if (process != null) names.put(id, process.getName());
+			} catch (RuntimeException e) {
+				// not readable or gone: the task simply shows no process name
+			}
+		}
+		return names;
+	}
 	public Collection<ProcessInstance> findProcessesInstances(String key, CIBUser user);
 	public Collection<ProcessInstance> findCurrentProcessesInstances(Map<String, Object> data, Optional<Integer> firstResult, Optional<Integer> maxResults, CIBUser user);
 	public Collection<HistoryProcessInstance> findProcessesInstancesRuntime(Map<String, Object> data, Optional<Integer> firstResult, Optional<Integer> maxResults, CIBUser user);

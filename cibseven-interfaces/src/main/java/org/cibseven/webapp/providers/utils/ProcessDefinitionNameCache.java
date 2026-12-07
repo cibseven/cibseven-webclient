@@ -16,12 +16,13 @@
  */
 package org.cibseven.webapp.providers.utils;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.cibseven.webapp.rest.model.Task;
 
@@ -40,40 +41,51 @@ import lombok.extern.slf4j.Slf4j;
 public class ProcessDefinitionNameCache {
 
 	static final int MAX_ENTRIES = 10_000;
+	/** Ids per lookup: a long list of ids in one query string can exceed the server's request line limit. */
+	static final int BATCH_SIZE = 50;
 
 	private final Map<String, String> names = new ConcurrentHashMap<>();
 
 	/**
 	 * @param tasks    the tasks to enrich; tasks without a definition id are left alone
-	 * @param engine   identifies the engine the ids belong to (engine name or engine-rest URL)
-	 * @param resolver loads the names of the given definition ids, as a map id → name; ids
-	 *                 the user may not read are simply missing from it
+	 * @param engine   identifies the engine the ids belong to
+	 * @param resolver loads the names of the given definition ids (at most {@link #BATCH_SIZE}),
+	 *                 as a map id → name; ids the user may not read are simply missing from it
 	 */
-	public void enrich(List<Task> tasks, String engine,
+	public void enrich(Collection<Task> tasks, String engine,
 			Function<Collection<String>, Map<String, String>> resolver) {
-		List<String> missing = tasks.stream()
+		// the names of this call are kept apart from the shared cache, which another request may clear meanwhile
+		Map<String, String> found = new HashMap<>();
+		List<String> missing = new ArrayList<>();
+		tasks.stream()
 			.map(Task::getProcessDefinitionId)
 			.filter(id -> id != null && !id.isEmpty())
 			.distinct()
-			.filter(id -> !names.containsKey(cacheKey(engine, id)))
-			.collect(Collectors.toList());
+			.forEach(id -> {
+				String cached = names.get(cacheKey(engine, id));
+				if (cached != null) found.put(id, cached);
+				else missing.add(id);
+			});
 
-		if (!missing.isEmpty()) {
+		for (int from = 0; from < missing.size(); from += BATCH_SIZE) {
+			List<String> batch = new ArrayList<>(missing.subList(from, Math.min(from + BATCH_SIZE, missing.size())));
 			try {
-				Map<String, String> resolved = resolver.apply(missing);
-				if (resolved != null) {
-					if (names.size() + resolved.size() > MAX_ENTRIES) names.clear();
+				Map<String, String> resolved = resolver.apply(batch);
+				if (resolved == null) continue;
+				if (names.size() + resolved.size() > MAX_ENTRIES) names.clear();
+				resolved.forEach((id, name) -> {
 					// a nameless definition is cached as "" so it is not asked for again
-					resolved.forEach((id, name) -> names.put(cacheKey(engine, id), name != null ? name : ""));
-				}
+					String value = name != null ? name : "";
+					names.put(cacheKey(engine, id), value);
+					found.put(id, value);
+				});
 			} catch (Exception e) {
 				log.warn("Could not resolve the process definition names of the tasks: {}", e.getMessage());
 			}
 		}
 
 		for (Task task : tasks) {
-			if (task.getProcessDefinitionId() == null) continue;
-			String name = names.get(cacheKey(engine, task.getProcessDefinitionId()));
+			String name = found.get(task.getProcessDefinitionId());
 			if (name != null && !name.isEmpty()) task.setProcessDefinitionName(name);
 		}
 	}

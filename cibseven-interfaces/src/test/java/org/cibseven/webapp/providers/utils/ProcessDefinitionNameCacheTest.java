@@ -137,6 +137,57 @@ class ProcessDefinitionNameCacheTest {
 	}
 
 	@Test
+	void enrich_looksUpManyIdsInBatches() {
+		// a request line with hundreds of ids would exceed the server's limit
+		Map<String, String> known = new HashMap<>();
+		List<Task> tasks = new ArrayList<>();
+		for (int i = 0; i < 120; i++) {
+			known.put("def-" + i, "Process " + i);
+			tasks.add(task("def-" + i));
+		}
+
+		cache.enrich(tasks, "engine", resolver(known));
+
+		assertThat(lookups).extracting(Collection::size).containsExactly(50, 50, 20);
+		assertThat(tasks).extracting(Task::getProcessDefinitionName).doesNotContainNull();
+	}
+
+	@Test
+	void enrich_keepsTheOtherBatchesWhenOneFails() {
+		List<Task> tasks = new ArrayList<>();
+		for (int i = 0; i < 60; i++) tasks.add(task("def-" + i));
+
+		cache.enrich(tasks, "engine", ids -> {
+			if (ids.contains("def-0")) throw new IllegalStateException("engine hiccup");
+			Map<String, String> names = new HashMap<>();
+			ids.forEach(id -> names.put(id, "Name of " + id));
+			return names;
+		});
+
+		assertThat(tasks.get(0).getProcessDefinitionName()).isNull();
+		assertThat(tasks.get(59).getProcessDefinitionName()).isEqualTo("Name of def-59");
+	}
+
+	@Test
+	void enrich_namesTheCachedTasksOfACallThatClearsTheCache() {
+		Map<String, String> many = new HashMap<>();
+		List<Task> fill = new ArrayList<>();
+		for (int i = 0; i < ProcessDefinitionNameCache.MAX_ENTRIES; i++) {
+			many.put("def-" + i, "Process " + i);
+			fill.add(task("def-" + i));
+		}
+		cache.enrich(fill, "engine", resolver(many));
+		Task cached = task("def-0");
+		Task fresh = task("def-new");
+
+		// the new id pushes the cache past its limit, so it is cleared during this very call
+		cache.enrich(List.of(cached, fresh), "engine", resolver(Map.of("def-new", "New")));
+
+		assertThat(cached.getProcessDefinitionName()).isEqualTo("Process 0");
+		assertThat(fresh.getProcessDefinitionName()).isEqualTo("New");
+	}
+
+	@Test
 	void enrich_startsOverInsteadOfGrowingPastItsLimit() {
 		Map<String, String> many = new HashMap<>();
 		List<Task> tasks = new ArrayList<>();

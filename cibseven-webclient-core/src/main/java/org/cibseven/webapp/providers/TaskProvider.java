@@ -35,7 +35,6 @@ import org.cibseven.webapp.config.WebclientJsonMapper;
 import org.cibseven.webapp.exception.SystemException;
 import org.cibseven.webapp.rest.model.CandidateGroupTaskCount;
 import org.cibseven.webapp.rest.model.IdentityLink;
-import org.cibseven.webapp.rest.model.Process;
 import org.cibseven.webapp.rest.model.ProcessVariables;
 import org.cibseven.webapp.rest.model.Task;
 import org.cibseven.webapp.rest.model.TaskFiltering;
@@ -43,7 +42,6 @@ import org.cibseven.webapp.rest.model.TaskForm;
 import org.cibseven.webapp.rest.model.TaskHistory;
 import org.cibseven.webapp.rest.model.Variable;
 import org.cibseven.webapp.rest.model.VariableInstance;
-import org.cibseven.webapp.providers.utils.ProcessDefinitionNameCache;
 import org.cibseven.webapp.providers.utils.URLUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -64,8 +62,6 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 	@Autowired private IVariableProvider variableProvider;
 
 	private final ObjectMapper objectMapper = WebclientJsonMapper.plain();
-
-	private final ProcessDefinitionNameCache processDefinitionNames = new ProcessDefinitionNameCache();
 
 	@Override
 	public Collection<Task> findTasks(String filter, CIBUser user) {
@@ -243,26 +239,12 @@ public class TaskProvider extends SevenProviderBase implements ITaskProvider {
 			if (variableNames != null && !variableNames.isEmpty()) {
 				enrichTasksWithVariables(tasks, variableNames, user);
 			}
-			String engineRestUrl = getEngineRestUrl(user);
-			processDefinitionNames.enrich(tasks, engineRestUrl, ids -> findProcessDefinitionNames(engineRestUrl, ids, user));
 			return tasks;
 		} catch (JacksonException e) {
 			SystemException se = new SystemException(e);
 			log.info("Exception in getTasksFiltered(...):", se);
 			throw se;
 		}
-	}
-
-	private Map<String, String> findProcessDefinitionNames(String engineRestUrl, Collection<String> ids, CIBUser user) {
-		// not pre-encoded: doGet(..., false) quotes the query itself
-		String url = engineRestUrl + "/process-definition?processDefinitionIdIn=" + String.join(",", ids)
-			+ "&firstResult=0&maxResults=" + ids.size();
-		Process[] definitions = ((ResponseEntity<Process[]>) doGet(url, Process[].class, user, false)).getBody();
-		Map<String, String> names = new HashMap<>();
-		if (definitions != null) {
-			for (Process definition : definitions) names.put(definition.getId(), definition.getName());
-		}
-		return names;
 	}
 
 	private void enrichTasksWithVariables(List<Task> tasks, List<String> variableNames, CIBUser user) {
