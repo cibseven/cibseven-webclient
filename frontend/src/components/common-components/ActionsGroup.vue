@@ -44,14 +44,15 @@
 
     <b-dropdown v-if="menuActions.length > 0" ref="dropdown" class="actions-group-menu" variant="light" toggle-class="btn-sm"
       no-caret right :label="toggleLabel" @shown="onShown" @hidden="onHidden" @keydown="onToggleKeydown">
+      <!-- b-dropdown puts no title on its toggle button, so the tooltip is on its content -->
       <template #button-content>
-        <template v-if="toogleSize === 'sm'">
-          <span :class="[iconClass(icon), 'me-1']" :title="toggleTooltip" aria-hidden="true"></span>
-        </template>
-        <template v-else>
-          {{ toggleLabel }}
-          <span :class="['mdi mdi-18px ms-1', menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down']" aria-hidden="true"></span>
-        </template>
+        <span :title="toggleTooltip">
+          <span v-if="toggleSize === 'sm'" class="mdi mdi-18px mdi-dots-vertical me-1" aria-hidden="true"></span>
+          <template v-else>
+            {{ toggleLabel }}
+            <span :class="['mdi mdi-18px ms-1', menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down']" aria-hidden="true"></span>
+          </template>
+        </span>
       </template>
       <li v-for="section in menuSections" :key="actionKey(section[0])" class="actions-group-section" role="none">
         <ul class="list-unstyled m-0" role="group">
@@ -81,7 +82,7 @@
 <script>
 /**
  * A row of action buttons: the first `pinnedButtons` actions are shown inline and the rest go
- * into a popup menu behind a "three dots" toggle (CIB7-2120). A menu never holds a single
+ * into a popup menu behind an "Actions" toggle, or a three-dots one (`toggleSize` 'sm') (CIB7-2120). A menu never holds a single
  * action: when only one would be left over, it is shown inline instead.
  *
  * Each action is an object:
@@ -110,12 +111,13 @@ export default {
       validator: actions => actions.every(action => typeof action?.title === 'string')
     },
     pinnedButtons: { type: Number, default: 0 },
-    // Tooltip for the whole group, like "Process definition actions"
+    // Tooltip for the whole group, like "Process definition actions": the name of the group and
+    // the tooltip of the menu toggle
     tooltip: { type: String, default: null },
-    icon: { type: String, default: 'mdi-dots-vertical' },
     // Show the title next to the icon of the inline buttons
     inlineText: { type: Boolean, default: false },
-    toogleSize: { type: String, default: 'lg' }
+    // The menu toggle: 'lg' shows "Actions" and a chevron, 'sm' only a three-dots icon
+    toggleSize: { type: String, default: 'lg', validator: size => ['sm', 'lg'].includes(size) }
   },
   data() {
     return {

@@ -206,11 +206,12 @@ describe('ActionsGroup.vue', () => {
       expect(icons).toHaveLength(1)
       expect(icons[0].classes()).toContain('mdi-chevron-down')
       expect(button.find('.mdi-dots-vertical').exists()).toBe(false)
+      expect(button.find('[title]').exists()).toBe(false)
     })
 
     // The small toggle is icon-only: the label stays its accessible name
-    it('shows only the default three-dots icon on the small toggle', () => {
-      createWrapper({ actions: actionsOf(2), toogleSize: 'sm' })
+    it('shows only the three-dots icon on the small toggle', () => {
+      createWrapper({ actions: actionsOf(2), toggleSize: 'sm' })
       const button = toggle(wrapper)
       expect(button.attributes('aria-label')).toBe('actionsGroup.actions')
       expect(button.text()).toBe('')
@@ -218,7 +219,7 @@ describe('ActionsGroup.vue', () => {
       expect(icons).toHaveLength(1)
       expect(icons[0].classes()).toEqual(expect.arrayContaining(['mdi-dots-vertical', 'me-1']))
       expect(icons[0].attributes('aria-hidden')).toBe('true')
-      expect(icons[0].attributes('title')).toBeUndefined()
+      expect(button.find('[title]').exists()).toBe(false)
     })
 
     it('names the group "Actions" when it has no tooltip', () => {
@@ -226,12 +227,14 @@ describe('ActionsGroup.vue', () => {
       expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('actionsGroup.actions')
     })
 
-    it('uses a custom icon on the small toggle, and the tooltip on the toggle icon and as the name of the group', () => {
-      createWrapper({ actions: actionsOf(2), icon: 'mdi-menu', tooltip: 'Actions of invoice.bpmn', toogleSize: 'sm' })
+    // b-dropdown puts no title on its toggle button, so the tooltip is on the content around the text and icons
+    it.each(['lg', 'sm'])('shows the tooltip on the %s toggle and uses it as the name of the group', (toggleSize) => {
+      createWrapper({ actions: actionsOf(2), tooltip: 'Actions of invoice.bpmn', toggleSize })
       expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('Actions of invoice.bpmn')
-      const icon = toggle(wrapper).find('.mdi')
-      expect(icon.classes()).toContain('mdi-menu')
-      expect(icon.attributes('title')).toBe('Actions of invoice.bpmn')
+      const content = toggle(wrapper).find('[title]')
+      expect(content.attributes('title')).toBe('Actions of invoice.bpmn')
+      expect(content.text()).toBe(toggleSize === 'lg' ? 'actionsGroup.actions' : '')
+      expect(content.findAll('.mdi')).toHaveLength(1)
     })
 
     it('shows a chevron after the text that points down when closed and up when open', async () => {
