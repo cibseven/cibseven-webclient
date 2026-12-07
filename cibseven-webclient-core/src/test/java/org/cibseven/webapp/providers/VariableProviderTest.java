@@ -139,9 +139,8 @@ public class VariableProviderTest {
 
 		variableProvider.fetchFormVariables(List.of("amount", "customer"), "task-1", false, user);
 
-		String path = engine.takePath();
-		assertThat(path).startsWith("/task/task-1/form-variables?deserializeValues=false&variableNames=");
-		assertThat(path).contains("amount").contains("customer");
+		// no trailing comma any more (CIB7-2958)
+		assertThat(engine.takePath()).isEqualTo("/task/task-1/form-variables?deserializeValues=false&variableNames=amount,customer");
 	}
 
 	@Test

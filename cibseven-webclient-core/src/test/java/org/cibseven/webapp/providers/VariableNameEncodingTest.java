@@ -20,6 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -41,7 +44,8 @@ import okhttp3.mockwebserver.RecordedRequest;
 
 /**
  * A variable name goes into the engine-rest path as exactly one segment: with ; ? # or % in it the
- * engine used to act on another variable, or the request failed (CIB7-2787).
+ * engine used to act on another variable, or the request failed (CIB7-2787). In the variableNames
+ * query of the form variables, each name is encoded as well (CIB7-2958).
  */
 public class VariableNameEncodingTest {
 
@@ -236,6 +240,90 @@ public class VariableNameEncodingTest {
 		assertThat(path(take("POST"))).isEqualTo("/execution/exec-1/localVariables/" + encoded + "/data");
 	}
 
+	// ---------- form variables: names in the variableNames query (CIB7-2958) ----------
+
+	static Stream<Arguments> queryNames() {
+		return Stream.of(
+			Arguments.of("amount", "amount"),
+			Arguments.of("x&y=z", "x%26y%3Dz"),
+			Arguments.of("a#b", "a%23b"),
+			Arguments.of("a?b", "a%3Fb"),
+			Arguments.of("100%", "100%25"),
+			Arguments.of("a+b", "a%2Bb"),
+			Arguments.of("a b", "a%20b"),
+			Arguments.of("Müller", "M%C3%BCller"));
+	}
+
+	/** The query the engine gets, and the names it reads back from it. */
+	private void assertFormVariablesQuery(RecordedRequest request, String name, String encoded) {
+		assertThat(request.getPath()).endsWith("/form-variables?deserializeValues=false&variableNames=first," + encoded);
+		assertThat(request.getRequestUrl().queryParameterNames()).containsExactly("deserializeValues", "variableNames");
+		assertThat(request.getRequestUrl().queryParameter("variableNames")).isEqualTo("first," + name);
+	}
+
+	@ParameterizedTest
+	@MethodSource("queryNames")
+	void fetchFormVariables_withNames(String name, String encoded) throws Exception {
+		engine.enqueueJson("{}");
+		variableProvider.fetchFormVariables(List.of("first", name), "task-1", false, user);
+		RecordedRequest request = take("GET");
+		assertThat(path(request)).startsWith("/task/task-1/form-variables?");
+		assertFormVariablesQuery(request, name, encoded);
+	}
+
+	@ParameterizedTest
+	@MethodSource("queryNames")
+	void fetchProcessFormVariables_withNames(String name, String encoded) throws Exception {
+		engine.enqueueJson("{}");
+		variableProvider.fetchProcessFormVariables(List.of("first", name), "invoice:1:abc", false, user);
+		RecordedRequest request = take("GET");
+		assertThat(path(request)).startsWith("/process-definition/invoice%3A1%3Aabc/form-variables?");
+		assertFormVariablesQuery(request, name, encoded);
+	}
+
+	@ParameterizedTest
+	@MethodSource("queryNames")
+	void fetchProcessFormVariablesByKey_withNames(String name, String encoded) throws Exception {
+		engine.enqueueJson("{}");
+		variableProvider.fetchProcessFormVariablesByKey(List.of("first", name), "invoice", false, user);
+		RecordedRequest request = take("GET");
+		assertThat(path(request)).startsWith("/process-definition/key/invoice/form-variables?");
+		assertFormVariablesQuery(request, name, encoded);
+	}
+
+	@ParameterizedTest
+	@MethodSource("names")
+	void fetchProcessFormVariables_encodesTheKey(String key, String encoded) throws Exception {
+		engine.enqueueJson("{}");
+		variableProvider.fetchProcessFormVariables(key, true, user);
+		assertThat(path(take("GET"))).isEqualTo("/process-definition/key/" + encoded + "/form-variables?deserializeValues=true");
+	}
+
+	@ParameterizedTest
+	@MethodSource("names")
+	void fetchProcessFormVariablesByKey_encodesTheKey(String key, String encoded) throws Exception {
+		engine.enqueueJson("{}");
+		variableProvider.fetchProcessFormVariablesByKey(List.of("amount"), key, true, user);
+		assertThat(path(take("GET")))
+			.isEqualTo("/process-definition/key/" + encoded + "/form-variables?deserializeValues=true&variableNames=amount");
+	}
+
+	@ParameterizedTest
+	@MethodSource("names")
+	void fetchFormVariables_encodesTheTaskId(String taskId, String encoded) throws Exception {
+		engine.enqueueJson("{}");
+		variableProvider.fetchFormVariables(taskId, true, user);
+		assertThat(path(take("GET"))).isEqualTo("/task/" + encoded + "/form-variables?deserializeValues=true");
+	}
+
+	@ParameterizedTest
+	@MethodSource("names")
+	void formReference_encodesTheTaskId(String taskId, String encoded) throws Exception {
+		engine.enqueueJson("{}");
+		taskProvider.formReference(taskId, user);
+		assertThat(path(take("GET"))).isEqualTo("/task/" + encoded + "/form-variables?variableNames=formReference");
+	}
+
 	// ---------- the URL itself ----------
 
 	@Test
@@ -301,5 +389,43 @@ public class VariableNameEncodingTest {
 
 		assertThat(provider.engineRestUri(user, Map.of("a b", "x&y=z+1 %"), "task", "task-1").toString())
 			.isEqualTo("http://localhost:8080/engine-rest/task/task-1?a%20b=x%26y%3Dz%2B1%20%25");
+	}
+
+	@Test
+	void engineRestUri_joinsACollectionWithCommasAndEncodesEachElement() {
+		VariableProvider provider = new VariableProvider() {
+			@Override
+			protected String getEngineRestUrl(CIBUser user) {
+				return "http://localhost:8080/engine-rest";
+			}
+		};
+
+		assertThat(provider.engineRestUri(user, Map.of("variableNames", List.of("x&y", "1 %")), "task", "task-1").toString())
+			.isEqualTo("http://localhost:8080/engine-rest/task/task-1?variableNames=x%26y,1%20%25");
+		assertThat(provider.engineRestUri(user, Map.of("variableNames", List.of()), "task", "task-1").toString())
+			.isEqualTo("http://localhost:8080/engine-rest/task/task-1?variableNames=");
+	}
+
+	@Test
+	void engineRestUri_leavesOutANullValueAndDropsNullElements() {
+		VariableProvider provider = new VariableProvider() {
+			@Override
+			protected String getEngineRestUrl(CIBUser user) {
+				return "http://localhost:8080/engine-rest";
+			}
+		};
+		Map<String, Object> query = new LinkedHashMap<>();
+		query.put("deserializeValues", null);
+		query.put("variableNames", Arrays.asList(null, "a&b", null));
+
+		assertThat(provider.engineRestUri(user, query, "task", "task-1").toString())
+			.isEqualTo("http://localhost:8080/engine-rest/task/task-1?variableNames=a%26b");
+	}
+
+	@Test
+	void fetchFormVariables_withANullListAsksWithoutNames() throws Exception {
+		engine.enqueueJson("{}");
+		variableProvider.fetchFormVariables(null, "task-1", false, user);
+		assertThat(path(take("GET"))).isEqualTo("/task/task-1/form-variables?deserializeValues=false");
 	}
 }

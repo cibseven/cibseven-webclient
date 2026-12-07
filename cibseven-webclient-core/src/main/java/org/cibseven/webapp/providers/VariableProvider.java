@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -307,44 +308,39 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 
 	@Override
 	public Map<String, Variable> fetchFormVariables(String taskId, boolean deserializeValues, CIBUser user) throws NoObjectFoundException, SystemException {
-		String url = getEngineRestUrl(user) + "/task/" + taskId + "/form-variables";
-		url += "?deserializeValues=" + deserializeValues;
-		return doGet(url, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
-	}	
+		URI uri = engineRestUri(user, Map.of("deserializeValues", deserializeValues), "task", taskId, "form-variables");
+		return doGet(uri, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
+	}
 
 	@Override
 	public Map<String, Variable> fetchFormVariables(List<String> variableListName, String taskId, boolean deserializeValues, CIBUser user) throws NoObjectFoundException, SystemException {
-		String url = getEngineRestUrl(user) + "/task/" + taskId + "/form-variables?deserializeValues=" + deserializeValues + "&variableNames=";
-
-		for(String variable: variableListName) {
-			url += variable + ",";
-		}
-
-		return doGet(url, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
+		URI uri = engineRestUri(user, formVariablesQuery(deserializeValues, variableListName), "task", taskId, "form-variables");
+		return doGet(uri, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
 	}
 
 	@Override
 	public Map<String, Variable> fetchProcessFormVariables(String key, boolean deserializeValues, CIBUser user) throws NoObjectFoundException, SystemException {
-		String url = getEngineRestUrl(user) + "/process-definition/key/" + key + "/form-variables";
-		url += "?deserializeValues=" + deserializeValues;
-		return doGet(url, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
+		URI uri = engineRestUri(user, Map.of("deserializeValues", deserializeValues), "process-definition", "key", key, "form-variables");
+		return doGet(uri, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
 	}
 
 	@Override
 	public Map<String, Variable> fetchProcessFormVariables(List<String> variableListName, String processDefinitionId, boolean deserializeValues, CIBUser user) throws NoObjectFoundException, SystemException {
-		String url = getEngineRestUrl(user) + "/process-definition/" + processDefinitionId + "/form-variables?deserializeValues=" + deserializeValues + "&variableNames=";
-		for(String variable: variableListName) {
-			url += variable + ",";
-		}
-
-		return doGet(url, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
+		URI uri = engineRestUri(user, formVariablesQuery(deserializeValues, variableListName), "process-definition", processDefinitionId, "form-variables");
+		return doGet(uri, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
 	}
 
 	@Override
 	public Map<String, Variable> fetchProcessFormVariablesByKey(List<String> variableListName, String key, boolean deserializeValues, CIBUser user) throws NoObjectFoundException, SystemException {
-		String url = getEngineRestUrl(user) + "/process-definition/key/" + key + "/form-variables?deserializeValues=" + deserializeValues
-				+ "&variableNames=" + String.join(",", variableListName);
-		return doGet(url, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
+		URI uri = engineRestUri(user, formVariablesQuery(deserializeValues, variableListName), "process-definition", "key", key, "form-variables");
+		return doGet(uri, new ParameterizedTypeReference<Map<String, Variable>>() {}, user).getBody();
+	}
+
+	private static Map<String, Object> formVariablesQuery(boolean deserializeValues, List<String> variableNames) {
+		Map<String, Object> query = new LinkedHashMap<>();
+		query.put("deserializeValues", deserializeValues);
+		query.put("variableNames", variableNames);
+		return query;
 	}
 
 	@Override
