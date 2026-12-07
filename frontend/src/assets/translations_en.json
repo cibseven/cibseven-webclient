@@ -1456,6 +1456,12 @@
 		"enforcedHint": "This engine requires an explicit history time to live; \"unlimited\" is not available."
 	},
 	"actionsGroup": {
-		"moreActions": "More actions"
+		"actions": "Actions",
+		"tooltip": {
+			"process-definition": "Process definition actions",
+			"process-instances": "Process instances actions",
+			"process-instance": "Process instance actions",
+			"process-variables": "Process variables actions"
+		}
 	}
 }

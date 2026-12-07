@@ -109,3 +109,36 @@ export function buildDeepLinkUrl(url, params = {}) {
 
   return resolved.toString()
 }
+
+/**
+ * The context parameters of a process definition's deep links.
+ * @param {Object} process - the process definition
+ * @param {String} lang - the current UI language
+ * @returns {Object} the parameters for buildDeepLinkUrl
+ */
+export function processDefinitionDeepLinkParams(process, lang) {
+  return {
+    processDefinitionId: process?.id,
+    processDefinitionKey: process?.key,
+    processDefinitionVersion: process?.version,
+    processDefinitionVersionTag: process?.versionTag,
+    processDefinitionTenantId: process?.tenantId,
+    lang
+  }
+}
+
+/**
+ * The context parameters of a process instance's deep links: the instance's and its definition's.
+ * @param {Object} instance - the process instance
+ * @param {Object} process - its process definition
+ * @param {String} lang - the current UI language
+ * @returns {Object} the parameters for buildDeepLinkUrl
+ */
+export function processInstanceDeepLinkParams(instance, process, lang) {
+  return {
+    processInstanceId: instance?.id,
+    processInstanceTenantId: instance?.tenantId,
+    businessKey: instance?.businessKey,
+    ...processDefinitionDeepLinkParams(process, lang)
+  }
+}

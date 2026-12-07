@@ -1456,6 +1456,12 @@
 		"enforcedHint": "Diese Engine erfordert eine explizite Verlaufsaufbewahrungsdauer; \"Unbegrenzt\" ist nicht verfügbar."
 	},
 	"actionsGroup": {
-		"moreActions": "Weitere Aktionen"
+		"actions": "Aktionen",
+		"tooltip": {
+			"process-definition": "Aktionen für Prozessdefinition",
+			"process-instances": "Aktionen für Prozessinstanzen",
+			"process-instance": "Aktionen für Prozessinstanz",
+			"process-variables": "Aktionen für Prozessvariablen"
+		}
 	}
 }

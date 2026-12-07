@@ -18,7 +18,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { BButton, BDropdown, BDropdownItem, BDropdownItemButton, BDropdownDivider } from '@cib/common-frontend'
+import { BButton, BDropdown, BDropdownItem, BDropdownItemButton } from '@cib/common-frontend'
 import ActionsGroup from '@/components/common-components/ActionsGroup.vue'
 
 // Mounted with the real b-button and b-dropdown family from @cib/common-frontend, because the
@@ -52,8 +52,7 @@ function createWrapper(props = {}, router = createTestRouter()) {
         'b-button': BButton,
         'b-dropdown': BDropdown,
         'b-dropdown-item': BDropdownItem,
-        'b-dropdown-item-button': BDropdownItemButton,
-        'b-dropdown-divider': BDropdownDivider
+        'b-dropdown-item-button': BDropdownItemButton
       }
     }
   })
@@ -193,54 +192,67 @@ describe('ActionsGroup.vue', () => {
   })
 
   describe('menu', () => {
-    it('names the toggle "more actions" and shows the default three-dots icon', () => {
+    // The toggle always shows its text, so it looks like a button, as the inline buttons with text do
+    it('shows "Actions" with the default three-dots icon on the toggle, as a light button', () => {
       createWrapper({ actions: actionsOf(2) })
       const button = toggle(wrapper)
-      expect(button.attributes('aria-label')).toBe('actionsGroup.moreActions')
+      expect(button.attributes('aria-label')).toBe('actionsGroup.actions')
       expect(button.attributes('aria-haspopup')).toBe('true')
       expect(button.classes()).not.toContain('dropdown-toggle')
+      expect(button.text()).toBe('actionsGroup.actions')
+      expect(button.classes()).toContain('btn-light')
+      expect(button.classes()).not.toContain('btn-link')
       const icon = button.find('.mdi')
-      expect(icon.classes()).toContain('mdi-dots-vertical')
+      expect(icon.classes()).toEqual(expect.arrayContaining(['mdi-dots-vertical', 'me-1']))
       expect(icon.attributes('aria-hidden')).toBe('true')
-      expect(button.text()).toBe('')
+      expect(icon.attributes('title')).toBeUndefined()
     })
 
-    it('uses a custom icon and title on the toggle, and the label on the group', () => {
-      createWrapper({ actions: actionsOf(2), icon: 'mdi-menu', title: 'Actions', label: 'Actions for invoice.bpmn' })
-      expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('Actions for invoice.bpmn')
-      expect(toggle(wrapper).attributes('aria-label')).toBe('Actions')
-      expect(toggle(wrapper).text()).toBe('Actions')
-      expect(toggle(wrapper).find('.mdi').classes()).toEqual(expect.arrayContaining(['mdi-menu', 'me-1']))
+    it('names the group "Actions" when it has no tooltip', () => {
+      createWrapper({ actions: actionsOf(2) })
+      expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('actionsGroup.actions')
+    })
+
+    it('uses a custom icon on the toggle, and the tooltip on the toggle icon and as the name of the group', () => {
+      createWrapper({ actions: actionsOf(2), icon: 'mdi-menu', tooltip: 'Actions of invoice.bpmn' })
+      expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('Actions of invoice.bpmn')
+      const icon = toggle(wrapper).find('.mdi')
+      expect(icon.classes()).toContain('mdi-menu')
+      expect(icon.attributes('title')).toBe('Actions of invoice.bpmn')
     })
 
     it('puts every item in an li with role none, inside the role menu list', () => {
       createWrapper({ actions: [...actionsOf(1), { title: 'Link', action: 'https://example.org/' }] })
       const menu = wrapper.find('.dropdown-menu')
       expect(menu.attributes('role')).toBe('menu')
-      const children = menu.element.children
-      expect(Array.from(children).map(li => li.getAttribute('role'))).toEqual(['none', 'none'])
+      const items = menu.find('[role="group"]').findAll(':scope > li')
+      expect(items.map(li => li.attributes('role'))).toEqual(['none', 'none'])
       expect(menuItems(wrapper)[0].attributes('title')).toBeUndefined()
-      expect(menu.findAll('li')[0].attributes('title')).toBe('Action 1')
+      expect(items[0].attributes('title')).toBe('Action 1')
     })
 
-    // Dividers come only between neighbours of different groups, never first or last
-    it('separates the groups with dividers', () => {
+    // A section starts where the group changes, so a group that comes back gets a new one
+    it('puts neighbouring items of one group into a section', () => {
       const actions = [
         { title: 'A', action: vi.fn(), group: 'view' },
         { title: 'B', action: vi.fn(), group: 'view' },
         { title: 'C', action: vi.fn(), group: 'edit' },
-        { title: 'D', action: vi.fn(), group: 'danger' }
+        { title: 'D', action: vi.fn(), group: 'view' }
       ]
       createWrapper({ actions })
-      const roles = Array.from(wrapper.find('.dropdown-menu').element.children)
-        .map(li => li.querySelector('hr') ? 'divider' : li.textContent.trim())
-      expect(roles).toEqual(['A', 'B', 'divider', 'C', 'divider', 'D'])
-      expect(wrapper.find('hr.dropdown-divider').element.parentElement.getAttribute('role')).toBe('none')
+      const sections = wrapper.find('.dropdown-menu').findAll(':scope > li')
+      expect(sections.map(li => li.findAll('[role="menuitem"]').map(item => item.text())))
+        .toEqual([['A', 'B'], ['C'], ['D']])
+      // An li with role none holds a list with role group, which is valid inside a role menu
+      expect(sections.map(li => li.classes('actions-group-section'))).toEqual([true, true, true])
+      expect(sections.map(li => li.attributes('role'))).toEqual(['none', 'none', 'none'])
+      expect(sections.map(li => li.find(':scope > ul').attributes('role'))).toEqual(['group', 'group', 'group'])
+      expect(wrapper.find('hr').exists()).toBe(false)
     })
 
-    it('has no divider when no action has a group', () => {
+    it('has one section when no action has a group', () => {
       createWrapper({ actions: actionsOf(3) })
-      expect(wrapper.find('hr').exists()).toBe(false)
+      expect(wrapper.findAll('.actions-group-section')).toHaveLength(1)
     })
 
     it('runs a callback item, closes the menu and returns focus to the toggle', async () => {

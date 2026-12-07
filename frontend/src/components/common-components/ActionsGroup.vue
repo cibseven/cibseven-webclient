@@ -18,45 +18,45 @@
 -->
 <template>
   <div v-if="visibleActions.length > 0" class="actions-group d-inline-flex align-items-center gap-1"
-    role="group" :aria-label="label">
+    role="group" :aria-label="toggleTooltip || toggleLabel">
     <template v-for="entry in inlineActions" :key="actionKey(entry)">
       <!-- b-button's `to` loses the href of its router-link, so a route action uses router-link directly -->
       <router-link v-if="isRoute(entry)" :to="entry.action" :class="['actions-group-button btn btn-sm text-decoration-none', 'btn-' + inlineVariant(entry)]"
-        :title="tooltip(entry)" :aria-label="showInlineText(entry) ? null : entry.title">
+        :title="actionTooltip(entry)" :aria-label="showInlineText(entry) ? null : actionLabel(entry)">
         <span v-if="entry.icon" :class="[iconClass(entry.icon), { 'me-1': showInlineText(entry) }]" aria-hidden="true"></span>
-        <template v-if="showInlineText(entry)">{{ entry.title }}</template>
+        <template v-if="showInlineText(entry)">{{ actionLabel(entry) }}</template>
       </router-link>
       <b-button v-else :variant="inlineVariant(entry)" size="sm" class="actions-group-button text-decoration-none"
         :href="isUrl(entry) ? entry.action : null"
         :role="isUrl(entry) ? 'link' : null"
         :target="isUrl(entry) ? entry.target : null"
         :rel="linkRel(entry)"
-        :title="tooltip(entry)"
-        :aria-label="showInlineText(entry) ? null : entry.title"
+        :title="actionTooltip(entry)"
+        :aria-label="showInlineText(entry) ? null : actionLabel(entry)"
         @click="runCallback(entry, $event)">
         <span v-if="entry.icon" :class="[iconClass(entry.icon), { 'me-1': showInlineText(entry) }]" aria-hidden="true"></span>
-        <template v-if="showInlineText(entry)">{{ entry.title }}</template>
+        <template v-if="showInlineText(entry)">{{ actionLabel(entry) }}</template>
       </b-button>
     </template>
-    <b-dropdown v-if="menuActions.length > 0" ref="dropdown" class="actions-group-menu" variant="link" toggle-class="btn-sm"
+    <b-dropdown v-if="menuActions.length > 0" ref="dropdown" class="actions-group-menu" variant="light" toggle-class="btn-sm"
       no-caret right :label="toggleLabel" @shown="onShown" @hidden="onHidden" @keydown="onToggleKeydown">
       <template #button-content>
-        <span :class="[iconClass(icon), { 'me-1': title }]" :title="toggleLabel" aria-hidden="true"></span>
-        <template v-if="title">{{ title }}</template>
+        <span :class="[iconClass(icon), 'me-1']" :title="toggleTooltip" aria-hidden="true"></span>{{ toggleLabel }}
       </template>
-      <template v-for="(entry, index) in menuActions" :key="actionKey(entry)">
-        <li v-if="index > 0 && entry.group !== menuActions[index - 1].group" role="none">
-          <b-dropdown-divider></b-dropdown-divider>
-        </li>
-        <b-dropdown-item-button v-if="isCallback(entry)" role="none" :title="tooltip(entry)"
-          @click="onMenuCallback(entry, $event)">
-          <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ entry.title }}
-        </b-dropdown-item-button>
-        <b-dropdown-item v-else role="none" :title="tooltip(entry)" :href="menuHref(entry)"
-          @click="onMenuLink(entry, $event)">
-          <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ entry.title }}
-        </b-dropdown-item>
-      </template>
+      <li v-for="section in menuSections" :key="actionKey(section[0])" class="actions-group-section" role="none">
+        <ul class="list-unstyled m-0" role="group">
+          <template v-for="entry in section" :key="actionKey(entry)">
+            <b-dropdown-item-button v-if="isCallback(entry)" role="none" :title="actionTooltip(entry)"
+              @click="onMenuCallback(entry, $event)">
+              <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
+            </b-dropdown-item-button>
+            <b-dropdown-item v-else role="none" :title="actionTooltip(entry)" :href="menuHref(entry)"
+              @click="onMenuLink(entry, $event)">
+              <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
+            </b-dropdown-item>
+          </template>
+        </ul>
+      </li>
     </b-dropdown>
   </div>
 </template>
@@ -74,7 +74,7 @@
  * - `isVisible`: callback (or boolean); the action is visible when it is not set
  * - `action`: a callback `(action, event)`, a URL string or a vue-router location object
  * - `target`: link target for a URL action, e.g. '_blank'
- * - `group`: menu items of different neighbouring groups are separated by a divider
+ * - `group`: neighbouring menu items of one group form a section; a line separates the sections
  * - `key`: unique key, falls back to `title`
  *
  * The menu is a b-dropdown with the WAI-ARIA menu button keyboard model added here, as
@@ -91,11 +91,9 @@ export default {
       validator: actions => actions.every(action => typeof action?.title === 'string')
     },
     pinnedButtons: { type: Number, default: 0 },
-    // Text of the menu toggle; without it the toggle shows only the icon
-    title: { type: String, default: null },
+    // Tooltip for the whole group, like "Process definition actions"
+    tooltip: { type: String, default: null },
     icon: { type: String, default: 'mdi-dots-vertical' },
-    // Accessible name of the whole group, e.g. "Actions for invoice.bpmn"
-    label: { type: String, default: null },
     // Show the title next to the icon of the inline buttons
     inlineText: { type: Boolean, default: false }
   },
@@ -125,8 +123,19 @@ export default {
     menuActions() {
       return this.visibleActions.slice(this.pinnedCount)
     },
+    // The menu items split where the group changes, as in the sections of the navigation menu
+    menuSections() {
+      return this.menuActions.reduce((sections, action, index) => {
+        if (index === 0 || action.group !== this.menuActions[index - 1].group) sections.push([])
+        sections.at(-1).push(action)
+        return sections
+      }, [])
+    },
     toggleLabel() {
-      return this.title || this.$t('actionsGroup.moreActions')
+      return this.$t('actionsGroup.actions')
+    },
+    toggleTooltip() {
+      return this.tooltip
     }
   },
   methods: {
@@ -142,7 +151,10 @@ export default {
     isRoute(action) {
       return action.action !== null && typeof action.action === 'object'
     },
-    tooltip(action) {
+    actionLabel(action) {
+      return action.title
+    },
+    actionTooltip(action) {
       return action.tooltip || action.title
     },
     // mdi icons get the mdi base and size classes; another icon font's class is used as it is,
@@ -256,9 +268,25 @@ export default {
 </script>
 
 <style lang="css" scoped>
-/* The icon-only buttons, the menu toggle among them, show a background on hover */
-.actions-group .btn-link:hover,
-.actions-group :deep(.actions-group-menu > .btn-link:hover) {
+/* The icon-only buttons show a background on hover */
+.actions-group .btn-link:hover {
   background-color: var(--bs-secondary-bg);
+}
+/* The menu looks like the one of the navigation (NavCluster): a thin border, and sections that
+   space the items, so the menu does not */
+.actions-group :deep(.actions-group-menu .dropdown-menu) {
+  --bs-dropdown-padding-y: 0;
+  --bs-dropdown-border-color: var(--bs-gray-600);
+  --bs-dropdown-border-radius: .3rem;
+  --bs-dropdown-box-shadow: 0 8px 8px 0 rgba(89, 121, 155, .2);
+  /* keeps the hover background of the items inside the rounded corners */
+  overflow: hidden;
+}
+.actions-group-section {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--bs-gray-400);
+}
+.actions-group-section:last-child {
+  border-bottom: 0;
 }
 </style>

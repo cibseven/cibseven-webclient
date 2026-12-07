@@ -79,42 +79,49 @@
         ]"
       >
         <template v-if="isInstancesView">
-          <div ref="filterTable" class="d-flex w-100">
+          <div ref="filterTable" class="d-flex w-100 m-0 p-0">
 
-            <div v-if="ProcessInstancesSearchBoxPlugin" class="col-10 p-2">
+            <div v-if="ProcessInstancesSearchBoxPlugin" class="col-12 p-2">
               <component :is="ProcessInstancesSearchBoxPlugin"
                 :query="computedFilter"
                 @change-query-object="changeFilter"
               ></component>
             </div>
             <template v-else>
-              <div class="col-4 p-3">
+              <div class="col-7 p-3">
                 <div class="d-flex align-items-center">
                   <SearchInput input-id="process-instances-search" size="sm" @update:model-value="value => onInput(value.trim())"/>
                   <b-button size="sm" variant="light" @click="$refs.sortModal.show()" class="ms-1 border"><span class="mdi mdi-sort" style="line-height: initial"></span></b-button>
-                  <b-form-checkbox
-                    v-model="unfinishedFilter"
-                    class="ms-2 d-flex align-items-center"
-                    switch
-                    :title="$t('process-instance.onlyUnfinished.tooltip')"
-                  >
-                  {{ $t('process-instance.onlyUnfinished.title') }}
-                  </b-form-checkbox>
                 </div>
               </div>
-              <div v-if="selectedActivityId" class="col-3 p-3">
+
+              <div class="col-2 p-3 d-flex align-items-center">
+                <b-form-checkbox
+                  v-model="unfinishedFilter"
+                  class="ms-2 d-flex align-items-center"
+                  switch
+                  :title="$t('process-instance.onlyUnfinished.tooltip')"
+                >
+                {{ $t('process-instance.onlyUnfinished.title') }}
+                </b-form-checkbox>
+              </div>
+
+              <div v-if="selectedActivityId" class="col-2 p-3 d-flex align-items-center">
                 <RemovableBadge
                   @on-remove="removeSelectedActivityBadge"
                   :tooltip-remove="$t('process.activityIdBadge.remove')"
                   :label="$t('process.activityIdBadge.title.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"
                   :tooltip="$t('process.activityIdBadge.tooltip.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"/>
               </div>
+
+              <div class="col-auto m-0 ms-auto p-0 pe-1 d-flex align-items-center">
+                <ProcessDefinitionInstancesActionsGroup
+                  :has-instances="instances?.length > 0"
+                  @export-instances="$emit('export-instances')" />
+              </div>
+
             </template>
 
-            <div :class="[ProcessInstancesSearchBoxPlugin ? 'col-2' : ( selectedActivityId ? 'col-5' : 'col-8'), 'p-3', 'text-end']">
-              <ProcessDefinitionActionsGroup :process="process" :deep-link-params="matchedDeepLinkParams"
-                @suspend="confirmSuspend" @activate="confirmActivate" />
-            </div>
           </div>
           <InstancesTable ref="instancesTable"
             :scrollable-area="$refs.rContent"
@@ -144,21 +151,7 @@
       </div>
     </div>
 
-    <ConfirmDialog ref="confirmActivate" @ok="activateProcess" :ok-title="$t('process-instance.jobDefinitions.activate')">
-      <p>{{ $t('process.confirm.activate') }}</p>
-      <p>{{ $t('process.name') }}: <strong>{{ process?.name }}</strong><br>
-        {{ $t('process-instance.details.version') }}: <strong>{{ process?.version }}</strong>
-      </p>
-    </ConfirmDialog>
-    <ConfirmDialog ref="confirmSuspend" @ok="suspendProcess" :ok-title="$t('process-instance.jobDefinitions.suspend')">
-      <p>{{ $t('process.confirm.suspend') }}</p>
-      <p>{{ $t('process.name') }}: <strong>{{ process?.name }}</strong><br>
-        {{ $t('process-instance.details.version') }}: <strong>{{ process?.version }}</strong>
-      </p>
-    </ConfirmDialog>
-
     <SuccessAlert ref="messageCopy"> {{ $t('process.copySuccess') }} </SuccessAlert>
-    <SuccessAlert top="0" style="z-index: 1031" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
     <MultisortModal ref="sortModal" :sortKeys="['businessKey', 'startTime', 'endTime', 'instanceId']" :prefix="'process.'" @apply-sorting="applySorting"></MultisortModal>
   </div>
 </template>
@@ -177,26 +170,26 @@ import tabUrlMixin from '@/components/process/mixins/tabUrlMixin.js'
 import bpmnViewportPersistenceMixin from '@/components/process/mixins/bpmnViewportPersistenceMixin.js'
 import viewerFrameSizePersistenceMixin from '@/components/process/mixins/viewerFrameSizePersistenceMixin.js'
 import { debounce } from '@/utils/debounce.js'
-import { SuccessAlert, ConfirmDialog, BWaitingBox } from '@cib/common-frontend'
+import { SuccessAlert, BWaitingBox } from '@cib/common-frontend'
 import ProcessInstancesTabs, { RESERVED_TAB_IDS } from '@/components/process/ProcessInstancesTabs.vue'
 import ScrollableTabsContainer from '@/components/common-components/ScrollableTabsContainer.vue'
 import ViewerFrame from '@/components/common-components/ViewerFrame.vue'
 import RemovableBadge from '@/components/common-components/RemovableBadge.vue'
 import DeepLinkFrame from '@/components/common-components/DeepLinkFrame.vue'
 import PluginSlot from '@/components/common/PluginSlot.vue'
-import ProcessDefinitionActionsGroup from '@/components/process/ProcessDefinitionActionsGroup.vue'
-import { getDeepLinkEntries } from '@/utils/deepLinks.js'
+import ProcessDefinitionInstancesActionsGroup from '@/components/process/action-group/ProcessDefinitionInstancesActionsGroup.vue'
+import { getDeepLinkEntries, processDefinitionDeepLinkParams } from '@/utils/deepLinks.js'
 import { mapGetters, mapActions } from 'vuex'
 import SearchInput from '@/components/common-components/SearchInput.vue'
 
 export default {
   name: 'ProcessInstancesView',
   components: { InstancesTable, JobDefinitionsTable, BpmnViewer, MultisortModal,
-     SuccessAlert, ConfirmDialog, BWaitingBox, IncidentsTable, CalledProcessDefinitionsTable,
-     ProcessInstancesTabs, ScrollableTabsContainer, ViewerFrame, RemovableBadge, DeepLinkFrame, ProcessDefinitionActionsGroup, PluginSlot, SearchInput },
+     SuccessAlert, BWaitingBox, IncidentsTable, CalledProcessDefinitionsTable,
+     ProcessInstancesTabs, ScrollableTabsContainer, ViewerFrame, RemovableBadge, DeepLinkFrame, ProcessDefinitionInstancesActionsGroup, PluginSlot, SearchInput },
   inject: ['loadProcesses', 'currentLanguage'],
   mixins: [resizerMixin, copyToClipboardMixin, tabUrlMixin, bpmnViewportPersistenceMixin, viewerFrameSizePersistenceMixin],
-  emits: ['task-selected', 'filter-instances', 'instance-deleted'],
+  emits: ['task-selected', 'filter-instances', 'instance-deleted', 'export-instances'],
   props: {
     process: Object,
     activityInstance: Object,
@@ -345,15 +338,7 @@ export default {
         .find(entry => entry.id === this.activeTab)
     },
     matchedDeepLinkParams() {
-      return {
-        processDefinitionId: this.process?.id,
-        processDefinitionKey: this.process?.key,
-        processDefinitionVersion: this.process?.version,
-        processDefinitionVersionTag: this.process?.versionTag,
-        processDefinitionTenantId: this.process?.tenantId,        
-
-        lang: this.currentLanguage()
-      }
+      return processDefinitionDeepLinkParams(this.process, this.currentLanguage())
     },
     processName: function() {
       return this.process.name !== null ? this.process.name : this.process.key
@@ -389,33 +374,9 @@ export default {
       this.$refs.diagram.cleanDiagramState()
       this.$refs.diagram.drawDiagramState()
     },
-    // "Suspend process definition" button
-    confirmSuspend: function() {
-      this.$refs.confirmSuspend.show()
-    },
-    suspendProcess: function() {
-      ProcessService.suspendProcess(this.process.id, true, true).then(() => {
-        this.$store.dispatch('setSuspended', { process: this.process, suspended: 'true' })
-        // Refresh instances table to reflect the state change
-        if (this.$refs.instancesTable) {
-          this.$refs.instancesTable.loadInstancesData()
-        }
-        this.$refs.success.show()
-      })
-    },
-    // "Activate process definition" button
-    confirmActivate: function() {
-      this.$refs.confirmActivate.show()
-    },
-    activateProcess: function() {
-      ProcessService.suspendProcess(this.process.id, false, true).then(() => {
-        this.$store.dispatch('setSuspended', { process: this.process, suspended: 'false' })
-        // Refresh instances table to reflect the state change
-        if (this.$refs.instancesTable) {
-          this.$refs.instancesTable.loadInstancesData()
-        }
-        this.$refs.success.show()
-      })
+    // The definition was suspended or activated, together with its instances
+    refreshInstances: function() {
+      this.$refs.instancesTable?.loadInstancesData()
     },
     handleScroll: function(el) {
       if (this.isInstancesView) this.handleScrollProcesses(el)

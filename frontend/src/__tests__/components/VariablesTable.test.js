@@ -19,51 +19,6 @@ import VariablesTable from '@/components/process/tables/VariablesTable.vue'
 import variableUtils from '@/components/process/mixins/variableUtils.js'
 
 describe('VariablesTable', () => {
-  describe('hasDeepLinks', () => {
-    it('returns true only when a button-type processInstance deep link is configured', () => {
-      const tabOnly = { $root: { config: { deepLinks: { processInstance: [{ id: 'tabLink', url: 'https://external.example', type: 'tab' }] } } } }
-      const buttonLink = { $root: { config: { deepLinks: { processInstance: [{ id: 'buttonLink', url: 'https://external.example', type: 'button' }] } } } }
-      expect(VariablesTable.computed.hasDeepLinks.call(tabOnly)).toBe(false)
-      expect(VariablesTable.computed.hasDeepLinks.call(buttonLink)).toBe(true)
-    })
-  })
-
-  describe('matchedDeepLinkParams', () => {
-    it('builds process instance and process definition context (with distinct tenant ids) and language params', () => {
-      const context = {
-        selectedInstance: { id: 'pi-1', tenantId: 'tenant-instance', businessKey: 'bk-1' },
-        process: { id: 'def-1', key: 'myProcess', tenantId: 'tenant-def', version: '3', versionTag: 'v3' },
-        currentLanguage: () => 'en'
-      }
-      expect(VariablesTable.computed.matchedDeepLinkParams.call(context)).toEqual({
-        processInstanceId: 'pi-1',
-        processInstanceTenantId: 'tenant-instance',
-        businessKey: 'bk-1',
-        processDefinitionId: 'def-1',
-        processDefinitionKey: 'myProcess',
-        processDefinitionVersion: '3',
-        processDefinitionVersionTag: 'v3',
-        processDefinitionTenantId: 'tenant-def',
-        lang: 'en'
-      })
-    })
-
-    it('fills fields with undefined when selectedInstance/process are missing', () => {
-      const context = { selectedInstance: null, process: null, currentLanguage: () => 'en' }
-      expect(VariablesTable.computed.matchedDeepLinkParams.call(context)).toEqual({
-        processInstanceId: undefined,
-        processInstanceTenantId: undefined,
-        businessKey: undefined,
-        processDefinitionId: undefined,
-        processDefinitionKey: undefined,
-        processDefinitionVersion: undefined,
-        processDefinitionVersionTag: undefined,
-        processDefinitionTenantId: undefined,
-        lang: 'en'
-      })
-    })
-  })
-
   describe('uploadFileClicked', () => {
     const context = (uploadResult) => ({
       uploadError: 'stale',

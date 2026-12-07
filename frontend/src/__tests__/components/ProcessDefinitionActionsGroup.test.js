@@ -14,13 +14,29 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-import { describe, it, expect, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { BButton, BDropdown, BDropdownItem, BDropdownItemButton, BDropdownDivider } from '@cib/common-frontend'
-import ProcessDefinitionActionsGroup from '@/components/process/ProcessDefinitionActionsGroup.vue'
+import { BButton, BDropdown, BDropdownItem, BDropdownItemButton } from '@cib/common-frontend'
+import ProcessDefinitionActionsGroup from '@/components/process/action-group/ProcessDefinitionActionsGroup.vue'
 import ActionsGroup from '@/components/common-components/ActionsGroup.vue'
+import { ProcessService } from '@/services.js'
+
+vi.mock('@/services.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  ProcessService: { suspendProcess: vi.fn() }
+}))
+
+// The dialogs of the suspend and activate actions; `ok` is what the user confirms with
+const ConfirmDialog = {
+  name: 'ConfirmDialog',
+  emits: ['ok'],
+  methods: { show: vi.fn(function() { this.shown = true }) },
+  data: () => ({ shown: false }),
+  template: '<div class="confirm-dialog" :data-shown="shown"><slot></slot></div>'
+}
+const SuccessAlert = { name: 'SuccessAlert', methods: { show: vi.fn() }, template: '<div></div>' }
 
 const PROCESS = {
   id: 'invoice:1:p1', key: 'invoice', deploymentId: 'd1', suspended: 'false',
@@ -36,9 +52,11 @@ function createWrapper({ props = {}, config = {}, component = ProcessDefinitionA
       mocks: {
         $t: (key, params) => params ? `${key} ${JSON.stringify(params)}` : key,
         config: { modelerEnabled: true, authorizationEnabled: false, permissions: {}, ...config },
-        user: { id: 'demo', authToken: 'token-1' }
+        user: { id: 'demo', authToken: 'token-1' },
+        $store: { dispatch: vi.fn() }
       },
-      stubs: { ActionsGroup: { name: 'ActionsGroup', props: ['actions', 'pinnedButtons', 'inlineText', 'label'], template: '<div></div>' } }
+      provide: { currentLanguage: () => 'en' },
+      stubs: { ConfirmDialog, SuccessAlert, ActionsGroup: { name: 'ActionsGroup', props: ['actions', 'pinnedButtons', 'inlineText', 'tooltip'], template: '<div></div>' } }
     }
   })
 }
@@ -49,26 +67,56 @@ const keys = (wrapper) => actions(wrapper).map(action => action.key)
 const find = (wrapper, key) => actions(wrapper).find(action => action.key === key)
 
 describe('ProcessDefinitionActionsGroup.vue', () => {
-  it('pins one button with its text and names the group', () => {
-    const wrapper = createWrapper()
-    expect(groupProps(wrapper)).toMatchObject({ pinnedButtons: 1, inlineText: true, label: 'process.actions' })
+  beforeEach(() => {
+    vi.clearAllMocks()
   })
 
+  it('pins no button, shows the text of inline buttons and has a tooltip', () => {
+    const wrapper = createWrapper()
+    expect(groupProps(wrapper)).toMatchObject({ pinnedButtons: 0, inlineText: true, tooltip: 'actionsGroup.tooltip.process-definition' })
+  })
+
+  // The export of the instances is in ProcessDefinitionInstancesActionsGroup, above their table
   it('lists the actions in order: state, download, modeler, deployment', () => {
     const wrapper = createWrapper()
     expect(keys(wrapper)).toEqual(['suspend', 'downloadBpmn', 'openModeler', 'showDeployment'])
-    expect(actions(wrapper).every(action => action.group === 'process')).toBe(true)
+    // The state action has a group of its own, so a divider separates it in the menu
+    expect(actions(wrapper).map(action => action.group)).toEqual(['state', 'process', 'process', 'process'])
   })
 
   it.each([
     ['false', 'suspend', 'process.suspendProcess', 'mdi-pause-circle-outline'],
     ['true', 'activate', 'process.activateProcess', 'mdi-play-circle-outline']
-  ])('with suspended=%s offers %s, which emits the event for the parent to confirm', (suspended, key, title, icon) => {
+  ])('with suspended=%s offers %s, which asks for a confirmation first', (suspended, key, title, icon) => {
     const wrapper = createWrapper({ props: { process: { ...PROCESS, suspended } } })
     const action = actions(wrapper)[0]
     expect(action).toMatchObject({ key, title, icon })
     action.action()
-    expect(wrapper.emitted(key)).toHaveLength(1)
+    expect(ConfirmDialog.methods.show).toHaveBeenCalledOnce()
+    expect(ProcessService.suspendProcess).not.toHaveBeenCalled()
+  })
+
+  // Index 0 is the activate dialog, index 1 the suspend dialog
+  it.each([
+    ['suspends', 1, true, 'true'],
+    ['activates', 0, false, 'false']
+  ])('once confirmed, %s the definition with its instances and tells the parent', async (_, dialog, suspended, stored) => {
+    ProcessService.suspendProcess.mockResolvedValue()
+    const wrapper = createWrapper()
+    wrapper.findAllComponents({ name: 'ConfirmDialog' })[dialog].vm.$emit('ok')
+    await flushPromises()
+    expect(ProcessService.suspendProcess).toHaveBeenCalledWith('invoice:1:p1', suspended, true)
+    expect(wrapper.vm.$store.dispatch).toHaveBeenCalledWith('setSuspended', { process: PROCESS, suspended: stored })
+    expect(SuccessAlert.methods.show).toHaveBeenCalledOnce()
+    expect(wrapper.emitted('state-changed')).toEqual([[suspended]])
+  })
+
+  it('names the process and its version in the confirmations', () => {
+    const wrapper = createWrapper({ props: { process: { ...PROCESS, name: 'Invoice', version: 4 } } })
+    const [activate, suspend] = wrapper.findAll('.confirm-dialog')
+    expect(activate.text()).toContain('process.confirm.activate')
+    expect(suspend.text()).toContain('process.confirm.suspend')
+    expect(suspend.findAll('strong').map(strong => strong.text())).toEqual(['Invoice', '4'])
   })
 
   it('downloads the BPMN file with the auth token', () => {
@@ -102,9 +150,10 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
       { id: 'audit', type: 'button', url: 'https://example.org/audit', target: 'audit' },
       { id: 'tab', type: 'tab', url: 'https://example.org/tab' }
     ] } }
-    const wrapper = createWrapper({ config, props: { deepLinkParams: { processDefinitionKey: 'invoice', empty: '' } } })
+    const wrapper = createWrapper({ config })
     expect(keys(wrapper)).toEqual(['suspend', 'downloadBpmn', 'openModeler', 'showDeployment', 'deepLink-report', 'deepLink-audit'])
-    const url = 'https://example.org/report?processDefinitionKey=invoice'
+    // The parameters come from the process and the language; the ones without a value are left out
+    const url = 'https://example.org/report?processDefinitionId=invoice%3A1%3Ap1&processDefinitionKey=invoice&lang=en'
     expect(find(wrapper, 'deepLink-report')).toEqual({
       key: 'deepLink-report', title: 'report', icon: 'mdi-chart-bar', group: 'deepLinks', action: url, target: '_blank',
       tooltip: `deepLink.tooltip ${JSON.stringify({ text: 'report', url })}`
@@ -129,7 +178,7 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
       components: { ...ProcessDefinitionActionsGroup.components, ProcessActionsPlugin: Plugin }
     }
 
-    it('renders the plugin with the process and puts its actions between the own ones and the deep links', async () => {
+    it('renders the plugin with the process and puts its actions after the own ones, before the deep links', async () => {
       const config = { deepLinks: { processDefinition: [{ id: 'report', type: 'button', url: 'https://example.org/report' }] } }
       const wrapper = createWrapper({ component: withPlugin, config })
       await nextTick()
@@ -145,8 +194,8 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
     })
   })
 
-  // With the real ActionsGroup: the state action is pinned inline, the rest is in the menu
-  it('renders the state action inline and the others in the menu', () => {
+  // With the real ActionsGroup: nothing is pinned, so all actions are in the menu
+  it('renders all actions in the menu', () => {
     const router = createRouter({ history: createWebHashHistory(), routes: [
       { path: '/', component: { template: '<div></div>' } },
       { path: '/modeler', name: 'modeler', component: { template: '<div></div>' } },
@@ -158,13 +207,15 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
         plugins: [router],
         components: { ActionsGroup },
         mocks: { $t: (key) => key, config: { modelerEnabled: true, authorizationEnabled: false, permissions: {} }, user: { id: 'demo' } },
-        stubs: { 'b-button': BButton, 'b-dropdown': BDropdown, 'b-dropdown-item': BDropdownItem,
-          'b-dropdown-item-button': BDropdownItemButton, 'b-dropdown-divider': BDropdownDivider }
+        provide: { currentLanguage: () => 'en' },
+        stubs: { ConfirmDialog, SuccessAlert, 'b-button': BButton, 'b-dropdown': BDropdown, 'b-dropdown-item': BDropdownItem,
+          'b-dropdown-item-button': BDropdownItemButton }
       }
     })
-    expect(wrapper.findAll('.actions-group-button').map(button => button.text())).toEqual(['process.suspendProcess'])
+    expect(wrapper.find('.actions-group-button').exists()).toBe(false)
+    expect(wrapper.find('.actions-group-menu > button').text()).toBe('actionsGroup.actions')
     expect(wrapper.findAll('[role="menuitem"]').map(item => item.text()))
-      .toEqual(['process.downloadBpmn', 'process.openModeler', 'process.showDeployment'])
+      .toEqual(['process.suspendProcess', 'process.downloadBpmn', 'process.openModeler', 'process.showDeployment'])
     wrapper.unmount()
   })
 })

@@ -18,24 +18,41 @@
 -->
 <template>
   <div class="d-inline-block">
-    <ActionsGroup :actions="actions" :pinned-buttons="1" :inline-text="true" :label="$t('process.actions')" />
+    <ActionsGroup :actions="actions" :pinned-buttons="0" :inline-text="true" :tooltip="$t('actionsGroup.tooltip.process-definition')" />
     <component :is="ProcessActionsPlugin" v-if="ProcessActionsPlugin" :process="process" @actions="pluginActions = $event"></component>
+
+    <ConfirmDialog ref="confirmActivate" @ok="setSuspended(false)" :ok-title="$t('process-instance.jobDefinitions.activate')">
+      <p>{{ $t('process.confirm.activate') }}</p>
+      <p>{{ $t('process.name') }}: <strong>{{ process.name }}</strong><br>
+        {{ $t('process-instance.details.version') }}: <strong>{{ process.version }}</strong>
+      </p>
+    </ConfirmDialog>
+    <ConfirmDialog ref="confirmSuspend" @ok="setSuspended(true)" :ok-title="$t('process-instance.jobDefinitions.suspend')">
+      <p>{{ $t('process.confirm.suspend') }}</p>
+      <p>{{ $t('process.name') }}: <strong>{{ process.name }}</strong><br>
+        {{ $t('process-instance.details.version') }}: <strong>{{ process.version }}</strong>
+      </p>
+    </ConfirmDialog>
+    <SuccessAlert top="0" style="z-index: 1031" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
   </div>
 </template>
 
 <script>
+import { SuccessAlert, ConfirmDialog } from '@cib/common-frontend'
 import ActionsGroup from '@/components/common-components/ActionsGroup.vue'
 import { permissionsMixin } from '@/permissions.js'
 import navigationPermissionsMixin from '@/mixins/navigationPermissionsMixin.js'
-import { getServicesBasePath } from '@/services.js'
-import { getDeepLinkEntries, resolveDeepLinkLabel, buildDeepLinkUrl } from '@/utils/deepLinks.js'
+import { ProcessService, getServicesBasePath } from '@/services.js'
+import { getDeepLinkEntries, resolveDeepLinkLabel, buildDeepLinkUrl, processDefinitionDeepLinkParams } from '@/utils/deepLinks.js'
 
 /**
  * The actions of a process definition (CIB7-2120): suspend or activate, download the BPMN,
- * open it in the modeler, show the deployment, the configured deep links and the actions of
- * an optional `ProcessActionsPlugin`.
+ * open it in the modeler, show the deployment, the configured deep links and the actions of an
+ * optional `ProcessActionsPlugin`. The actions on its instances are in
+ * ProcessDefinitionInstancesActionsGroup.
  *
- * Suspend and activate need a confirmation that the parent view owns, so they are emitted.
+ * Suspend and activate are confirmed and done here; `state-changed` then tells the parent, as
+ * the instances changed their state too.
  *
  * Extension point: a `ProcessActionsPlugin` component added to this component (e.g. by the
  * EE overlay) is rendered with the prop `process` and emits `actions` with a list of
@@ -44,13 +61,12 @@ import { getDeepLinkEntries, resolveDeepLinkLabel, buildDeepLinkUrl } from '@/ut
  */
 export default {
   name: 'ProcessDefinitionActionsGroup',
-  components: { ActionsGroup },
+  components: { ActionsGroup, ConfirmDialog, SuccessAlert },
   mixins: [permissionsMixin, navigationPermissionsMixin],
-  emits: ['suspend', 'activate'],
+  inject: ['currentLanguage'],
+  emits: ['state-changed'],
   props: {
     process: { type: Object, required: true },
-    // Parameters of the deep link URLs
-    deepLinkParams: { type: Object, default: () => ({}) },
   },
   data() {
     return {
@@ -89,10 +105,13 @@ export default {
     },
     stateAction() {
       return this.process.suspended === 'false'
-        ? { key: 'suspend', title: this.$t('process.suspendProcess'), icon: 'mdi-pause-circle-outline', group: 'process',
-          action: () => this.$emit('suspend') }
-        : { key: 'activate', title: this.$t('process.activateProcess'), icon: 'mdi-play-circle-outline', group: 'process',
-          action: () => this.$emit('activate') }
+        ? { key: 'suspend', title: this.$t('process.suspendProcess'), icon: 'mdi-pause-circle-outline', group: 'state',
+          action: () => this.$refs.confirmSuspend.show() }
+        : { key: 'activate', title: this.$t('process.activateProcess'), icon: 'mdi-play-circle-outline', group: 'state',
+          action: () => this.$refs.confirmActivate.show() }
+    },
+    deepLinkParams() {
+      return processDefinitionDeepLinkParams(this.process, this.currentLanguage())
     },
     deepLinkActions() {
       return getDeepLinkEntries(this.$root.config, 'processDefinition')
@@ -117,6 +136,15 @@ export default {
       const filename = this.process.resource.substring(this.process.resource.lastIndexOf('/') + 1)
       window.location.href = getServicesBasePath() + '/process/' + this.process.id + '/data?filename=' + filename +
         '&token=' + this.$root.user.authToken
+    },
+    // Suspends or activates the definition together with its instances
+    setSuspended(suspended) {
+      const process = this.process
+      return ProcessService.suspendProcess(process.id, suspended, true).then(() => {
+        this.$store.dispatch('setSuspended', { process, suspended: String(suspended) })
+        this.$refs.success.show()
+        this.$emit('state-changed', suspended)
+      })
     }
   }
 }

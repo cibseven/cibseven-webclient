@@ -15,7 +15,8 @@
  *  limitations under the License.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { hasDeepLinks, getDeepLinkEntries, buildDeepLinkUrl, resolveDeepLinkLabel } from '@/utils/deepLinks.js'
+import { hasDeepLinks, getDeepLinkEntries, buildDeepLinkUrl, resolveDeepLinkLabel, processDefinitionDeepLinkParams,
+  processInstanceDeepLinkParams } from '@/utils/deepLinks.js'
 
 describe('deepLinks utility', () => {
   let warnSpy
@@ -201,6 +202,64 @@ describe('deepLinks utility', () => {
     it('returns the translated label when $t resolves it to something other than the key', () => {
       const entry = { id: 'vhvOutput', url: 'https://external.example', text: 'deepLinks.processInstance.vhvOutput.title' }
       expect(resolveDeepLinkLabel(() => 'VHV Output', entry)).toBe('VHV Output')
+    })
+  })
+
+  describe('processDefinitionDeepLinkParams', () => {
+    it('takes the definition context from the process and adds the language', () => {
+      const process = { id: 'def-1', key: 'myProcess', version: 3, versionTag: 'v3', tenantId: 't1', name: 'ignored' }
+      expect(processDefinitionDeepLinkParams(process, 'de')).toEqual({
+        processDefinitionId: 'def-1',
+        processDefinitionKey: 'myProcess',
+        processDefinitionVersion: 3,
+        processDefinitionVersionTag: 'v3',
+        processDefinitionTenantId: 't1',
+        lang: 'de'
+      })
+    })
+
+    // The views compute it before their process is loaded
+    it('leaves the definition context undefined without a process', () => {
+      expect(processDefinitionDeepLinkParams(null, 'en')).toEqual({
+        processDefinitionId: undefined,
+        processDefinitionKey: undefined,
+        processDefinitionVersion: undefined,
+        processDefinitionVersionTag: undefined,
+        processDefinitionTenantId: undefined,
+        lang: 'en'
+      })
+    })
+  })
+
+  describe('processInstanceDeepLinkParams', () => {
+    it('builds process instance and process definition context (with distinct tenant ids) and language params', () => {
+      const instance = { id: 'pi-1', tenantId: 'tenant-instance', businessKey: 'bk-1' }
+      const process = { id: 'def-1', key: 'myProcess', tenantId: 'tenant-def', version: '3', versionTag: 'v3' }
+      expect(processInstanceDeepLinkParams(instance, process, 'en')).toEqual({
+        processInstanceId: 'pi-1',
+        processInstanceTenantId: 'tenant-instance',
+        businessKey: 'bk-1',
+        processDefinitionId: 'def-1',
+        processDefinitionKey: 'myProcess',
+        processDefinitionVersion: '3',
+        processDefinitionVersionTag: 'v3',
+        processDefinitionTenantId: 'tenant-def',
+        lang: 'en'
+      })
+    })
+
+    it('fills fields with undefined when the instance and the process are missing', () => {
+      expect(processInstanceDeepLinkParams(null, null, 'en')).toEqual({
+        processInstanceId: undefined,
+        processInstanceTenantId: undefined,
+        businessKey: undefined,
+        processDefinitionId: undefined,
+        processDefinitionKey: undefined,
+        processDefinitionVersion: undefined,
+        processDefinitionVersionTag: undefined,
+        processDefinitionTenantId: undefined,
+        lang: 'en'
+      })
     })
   })
 })

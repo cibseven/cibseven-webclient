@@ -2510,6 +2510,42 @@ describe('ProcessDefinitionView - misc', () => {
   })
 })
 
+// The actions of the open instance (ProcessInstanceActionsGroup) change it
+describe('ProcessDefinitionView - instance actions', () => {
+  it.each([
+    ['SUSPENDED', true],
+    ['ACTIVE', false]
+  ])('shows the open instance as %s, for history and runtime instances alike', (state, suspended) => {
+    const instance = { id: 'pi1', state: 'ACTIVE', suspended: false }
+    const vm = context({ selectedInstance: instance })
+
+    m.onInstanceStateChanged.call(vm, state)
+
+    expect(vm.selectedInstance).toEqual({ id: 'pi1', state, suspended })
+    // a new object, so the views that hold the old one see the change
+    expect(vm.selectedInstance).not.toBe(instance)
+  })
+
+  it('ignores a state change once no instance is open', () => {
+    const vm = context({ selectedInstance: null })
+    m.onInstanceStateChanged.call(vm, 'SUSPENDED')
+    expect(vm.selectedInstance).toBeNull()
+  })
+
+  // A stopped instance has no runtime activities any more: it is loaded again, from history
+  it('loads a stopped instance again', async () => {
+    const vm = context({ selectedInstance: { id: 'pi1' }, activityInstance: {}, activityInstanceHistory: [] })
+    vm.syncWithRoute = vi.fn(() => Promise.resolve())
+
+    await m.reloadInstance.call(vm)
+
+    expect(vm.selectedInstance).toBeNull()
+    expect(vm.activityInstance).toBeNull()
+    expect(vm.activityInstanceHistory).toBeNull()
+    expect(vm.syncWithRoute).toHaveBeenCalledOnce()
+  })
+})
+
 describe('ProcessDefinitionView - exportCSV', () => {
   const instance = (overrides = {}) => ({
     state: 'ACTIVE',

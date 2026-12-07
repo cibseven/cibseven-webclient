@@ -141,7 +141,7 @@ import ViewerFrame from '@/components/common-components/ViewerFrame.vue'
 import DeepLinkFrame from '@/components/common-components/DeepLinkFrame.vue'
 import BpmnViewer from '@/components/process/BpmnViewer.vue'
 import PluginSlot from '@/components/common/PluginSlot.vue'
-import { getDeepLinkEntries } from '@/utils/deepLinks.js'
+import { getDeepLinkEntries, processInstanceDeepLinkParams } from '@/utils/deepLinks.js'
 
 export default {
   name: 'ProcessInstanceView',
@@ -205,19 +205,7 @@ export default {
         .find(entry => entry.id === this.activeTab)
     },
     matchedDeepLinkParams() {
-      return {
-        processInstanceId: this.selectedInstance?.id,
-        processInstanceTenantId: this.selectedInstance?.tenantId,
-        businessKey: this.selectedInstance?.businessKey,
-
-        processDefinitionId: this.process?.id,
-        processDefinitionKey: this.process?.key,
-        processDefinitionVersion: this.process?.version,
-        processDefinitionVersionTag: this.process?.versionTag,
-        processDefinitionTenantId: this.process?.tenantId,
-
-        lang: this.currentLanguage()
-      }
+      return processInstanceDeepLinkParams(this.selectedInstance, this.process, this.currentLanguage())
     },
   },
   mounted: function() {

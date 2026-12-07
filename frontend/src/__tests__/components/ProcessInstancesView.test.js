@@ -149,4 +149,17 @@ describe('ProcessInstancesView', () => {
       })
     })
   })
+
+  // The definition actions in ProcessDefinitionView suspend or activate the instances too
+  describe('refreshInstances', () => {
+    it('reloads the instances table', () => {
+      const loadInstancesData = vi.fn()
+      ProcessInstancesView.methods.refreshInstances.call({ $refs: { instancesTable: { loadInstancesData } } })
+      expect(loadInstancesData).toHaveBeenCalledOnce()
+    })
+
+    it('does nothing while another tab is shown', () => {
+      expect(() => ProcessInstancesView.methods.refreshInstances.call({ $refs: {} })).not.toThrow()
+    })
+  })
 })
