@@ -82,6 +82,10 @@ describe('ProcessInstanceActionsGroup.vue', () => {
     expect(groupProps(createWrapper())).toMatchObject({ pinnedButtons: 1, inlineText: true, tooltip: 'actionsGroup.tooltip.process-instance' })
   })
 
+  it('shows only the icon of the pinned button on a small display', () => {
+    expect(groupProps(createWrapper({ props: { smallDisplay: true } }))).toMatchObject({ pinnedButtons: 1, inlineText: false })
+  })
+
   // A history instance has a state; a runtime one only `suspended` and `ended`
   it.each([
     ['an active history instance', { id: 'pi1', state: 'ACTIVE' }, ['suspendInstance', 'stopInstance']],
@@ -255,6 +259,11 @@ describe('ProcessInstanceActionsGroup.vue', () => {
     // As in the rows before: "View", suspend or activate, and stop or delete; the deep links go behind the three dots
     it('pins "View" and the two instance actions as icon buttons, with the small toggle', () => {
       expect(groupProps(listWrapper())).toMatchObject({ pinnedButtons: 3, inlineText: false, toggleSize: 'sm' })
+    })
+
+    it('puts all actions into the three-dots menu on a small display', () => {
+      const wrapper = createWrapper({ props: { hasViewAction: true, smallDisplay: true }, route: ROUTE })
+      expect(groupProps(wrapper)).toMatchObject({ pinnedButtons: 0, inlineText: false, toggleSize: 'sm' })
     })
 
     // The list already shows the instances of the definition, and loads them again

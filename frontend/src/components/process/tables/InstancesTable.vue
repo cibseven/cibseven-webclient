@@ -72,8 +72,7 @@
       </template>
 
       <template v-slot:cell(actions)="table">
-        <!-- the row opens the instance on a click: the clicks on the actions stay here; on a small
-          display the row click is the only way to open it, which keeps the row actions short -->
+        <!-- the row opens the instance on a click: the clicks on the actions stay here -->
         <div @click.stop>
           <ProcessInstanceActionsGroup :instance="table.item" :process="process"
             :has-view-action="true"
@@ -104,7 +103,7 @@ import SmallDisplay from '@/components/common-components/SmallDisplay.js'
 
 export default {
   name: 'InstancesTable',
-  // `smallDisplay` leaves "View" out of the row actions
+  // `smallDisplay` puts all row actions into the three-dots menu
   extends: SmallDisplay,
   components: { FlowTable, SuccessAlert, BWaitingBox, CopyableActionButton, ProcessInstanceActionsGroup },
   emits: ['instance-deleted', 'filter-instances','load-statistics'],

@@ -42,7 +42,8 @@ const ENDED_STATES = ['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINAT
  * It is used in the header of the instance page, and with `has-view-action` in the rows of
  * InstancesTable: there it leads with "View", which opens the instance, and shows "View", the
  * state action and the end action as icon buttons, as the rows did before; the deep links go
- * into a three-dots menu.
+ * into a three-dots menu. With `small-display`, all actions of a row go into that menu, and the
+ * first action in the header shows only its icon.
  *
  * Each action is confirmed and done here; the parent is told what changed:
  * - `state-changed` with the new state, after suspend or activate
@@ -82,10 +83,11 @@ export default {
       return ['ACTIVE', 'SUSPENDED'].includes(this.state)
     },
     // The props of ActionsGroup that set how the actions are shown: in a list, "View", the state
-    // and the end action are icon buttons; in the header, the first action is a button with text
+    // and the end action are icon buttons; in the header, the first action is a button with text.
+    // On a small display, a list shows only the three-dots menu, and the header only the icon.
     actionsGroupOptions() {
       return this.hasViewAction
-        ? { pinnedButtons: this.smallDisplay ? 0 :3, inlineText: false, toggleSize: 'sm' }
+        ? { pinnedButtons: this.smallDisplay ? 0 : 3, inlineText: false, toggleSize: 'sm' }
         : { pinnedButtons: 1, inlineText: !this.smallDisplay }
     },
     // Suspend or activate, then stop or delete the history: the state of the instance shows one of
