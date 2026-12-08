@@ -71,13 +71,30 @@ export default {
   computed: {
     actions() {
       return [
-        this.stateAction,
+
+        { key: 'suspend',
+          title: this.$t('process.suspendProcess'),
+          icon: 'mdi-pause-circle-outline',
+          group: 'state',
+          isVisible: () => this.process.suspended === 'false',
+          action: () => this.$refs.confirmSuspend.show(),
+        },
+
+        { key: 'activate',
+          title: this.$t('process.activateProcess'),
+          icon: 'mdi-play-circle-outline',
+          group: 'state',
+          isVisible: () => this.process.suspended !== 'false',
+          action: () => this.$refs.confirmActivate.show(),
+        },
+
         { key: 'downloadBpmn',
           title: this.$t('process.downloadBpmn'),
           icon: 'mdi-download',
           group: 'process',
           action: () => this.downloadBpmn(),
         },
+
         { key: 'openModeler',
           title: this.$t('process.openModeler'),
           icon: 'mdi-pencil-outline',
@@ -85,21 +102,16 @@ export default {
           isVisible: () => !!this.permissionsModeler,
           action: { name: 'modeler', query: { processId: this.process.id, type: 'bpmn' } },
         },
+
         { key: 'showDeployment',
           title: this.$t('process.showDeployment'),
           icon: 'mdi-file-eye-outline',
           group: 'process',
           action: { path: '/seven/auth/deployments/' + this.process.deploymentId },
         },
-        ...this.deepLinkActions
+
+        ...this.deepLinkActions,
       ]
-    },
-    stateAction() {
-      return this.process.suspended === 'false'
-        ? { key: 'suspend', title: this.$t('process.suspendProcess'), icon: 'mdi-pause-circle-outline', group: 'state',
-          action: () => this.$refs.confirmSuspend.show() }
-        : { key: 'activate', title: this.$t('process.activateProcess'), icon: 'mdi-play-circle-outline', group: 'state',
-          action: () => this.$refs.confirmActivate.show() }
     },
     deepLinkParams() {
       return processDefinitionDeepLinkParams(this.process, this.currentLanguage())

@@ -25,7 +25,9 @@
         :to="isRoute(entry) ? entry.action : undefined"
         :href="isUrl(entry) ? entry.action : undefined"
         :target="isUrl(entry) ? entry.target : undefined"
-        :icon="entry.icon" :title="actionTooltip(entry)" :disabled="!isEnabled(entry)"
+        :icon="entry.icon"
+        :disabled="!isEnabled(entry)"
+        :title="actionTooltipButton(entry)"
         :aria-label="showInlineText(entry) ? undefined : actionLabel(entry)"
         @click="onInlineClick(entry, $event)">
         <!-- only a button with text gets the slot: CellActionButton spaces its icon from it -->
@@ -58,15 +60,15 @@
               <!-- b-dropdown-item(-button) has no disabled state: a disabled item stays focusable
                    for the arrow keys, as WAI-ARIA asks, and does nothing -->
               <li v-if="!isEnabled(entry)" role="none">
-                <button type="button" role="menuitem" class="dropdown-item disabled" aria-disabled="true" :title="actionTooltip(entry)">
+                <button type="button" role="menuitem" class="dropdown-item disabled" aria-disabled="true" :title="actionTooltipMenu(entry)">
                   <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
                 </button>
               </li>
-              <b-dropdown-item-button v-else-if="isCallback(entry)" role="none" :title="actionTooltip(entry)"
+              <b-dropdown-item-button v-else-if="isCallback(entry)" role="none" :title="actionTooltipMenu(entry)"
                 @click="onMenuCallback(entry, $event)">
                 <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
               </b-dropdown-item-button>
-              <b-dropdown-item v-else role="none" :title="actionTooltip(entry)" :href="menuHref(entry)"
+              <b-dropdown-item v-else role="none" :title="actionTooltipMenu(entry)" :href="menuHref(entry)"
                 @click="onMenuLink(entry, $event)">
                 <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
               </b-dropdown-item>
@@ -189,8 +191,13 @@ export default {
     actionLabel(action) {
       return action.title
     },
-    actionTooltip(action) {
+    actionTooltipButton(action) {
+      if (this.showInlineText(action)) return action.tooltip
       return action.tooltip || action.title
+    },
+    actionTooltipMenu(action) {
+      // no need to repeat the title for menu items
+      return action.tooltip
     },
     // mdi icons get the mdi base and size classes; another icon font's class is used as it is,
     // as the mdi base class would replace its font

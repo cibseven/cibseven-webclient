@@ -64,6 +64,9 @@ const groupProps = (wrapper) => wrapper.findComponent({ name: 'ActionsGroup' }).
 const actions = (wrapper) => groupProps(wrapper).actions
 const keys = (wrapper) => actions(wrapper).map(action => action.key)
 const find = (wrapper, key) => actions(wrapper).find(action => action.key === key)
+// What ActionsGroup shows: an action without `isVisible` is visible
+const isShown = (action) => typeof action.isVisible === 'function' ? action.isVisible(action) : action.isVisible !== false
+const shownKeys = (wrapper) => actions(wrapper).filter(isShown).map(action => action.key)
 
 describe('ProcessDefinitionActionsGroup.vue', () => {
   beforeEach(() => {
@@ -84,19 +87,22 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
   })
 
   // The export of the instances is in ProcessDefinitionInstancesActionsGroup, above their table
-  it('lists the actions in order: state, download, modeler, deployment', () => {
+  it('lists the actions in order: suspend, activate, download, modeler, deployment', () => {
     const wrapper = createWrapper()
-    expect(keys(wrapper)).toEqual(['suspend', 'downloadBpmn', 'openModeler', 'showDeployment'])
-    // The state action has a group of its own, so a divider separates it in the menu
-    expect(actions(wrapper).map(action => action.group)).toEqual(['state', 'process', 'process', 'process'])
+    expect(keys(wrapper)).toEqual(['suspend', 'activate', 'downloadBpmn', 'openModeler', 'showDeployment'])
+    // The state actions have a group of their own, so a divider separates them in the menu
+    expect(actions(wrapper).map(action => action.group)).toEqual(['state', 'state', 'process', 'process', 'process'])
   })
 
   it.each([
-    ['false', 'suspend', 'process.suspendProcess', 'mdi-pause-circle-outline'],
-    ['true', 'activate', 'process.activateProcess', 'mdi-play-circle-outline']
-  ])('with suspended=%s offers %s, which asks for a confirmation first', (suspended, key, title, icon) => {
+    ['false', 'suspend', 'activate', 'process.suspendProcess', 'mdi-pause-circle-outline'],
+    ['true', 'activate', 'suspend', 'process.activateProcess', 'mdi-play-circle-outline']
+  ])('with suspended=%s offers %s and hides %s, which asks for a confirmation first', (suspended, key, hidden, title, icon) => {
     const wrapper = createWrapper({ props: { process: { ...PROCESS, suspended } } })
-    const action = actions(wrapper)[0]
+    expect(isShown(find(wrapper, hidden))).toBe(false)
+    const action = find(wrapper, key)
+    expect(isShown(action)).toBe(true)
+    expect(shownKeys(wrapper)[0]).toBe(key)
     expect(action).toMatchObject({ key, title, icon })
     action.action()
     expect(ConfirmDialog.methods.show).toHaveBeenCalledOnce()
@@ -158,7 +164,7 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
       { id: 'tab', type: 'tab', url: 'https://example.org/tab' }
     ] } }
     const wrapper = createWrapper({ config })
-    expect(keys(wrapper)).toEqual(['suspend', 'downloadBpmn', 'openModeler', 'showDeployment', 'deepLink-report', 'deepLink-audit'])
+    expect(keys(wrapper)).toEqual(['suspend', 'activate', 'downloadBpmn', 'openModeler', 'showDeployment', 'deepLink-report', 'deepLink-audit'])
     // The parameters come from the process and the language; the ones without a value are left out
     const url = 'https://example.org/report?processDefinitionId=invoice%3A1%3Ap1&processDefinitionKey=invoice&lang=en'
     expect(find(wrapper, 'deepLink-report')).toEqual({

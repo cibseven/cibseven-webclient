@@ -102,6 +102,7 @@ export default {
         ...this.deepLinkActions
       ]
     },
+
     isSuspendVisible() {
       return this.state === 'ACTIVE' && this.canSuspendProcessInstance(this.instance.id, this.process.key)
     },
@@ -114,6 +115,7 @@ export default {
     isDeleteHistoryVisible() {
       return ENDED_STATES.includes(this.state) && this.canDeleteHistoryProcessInstance(this.process)
     },
+
     viewAction() {
       return {
         key: 'showInstance',
