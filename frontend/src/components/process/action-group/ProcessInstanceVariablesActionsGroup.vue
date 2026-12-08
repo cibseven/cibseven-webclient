@@ -45,7 +45,7 @@ export default {
           title: this.$t('process-instance.addVariable'),
           icon: 'mdi-plus',
           group: 'variables',
-          isVisible: () => this.canAddVariable,
+          isVisible: this.canAddVariable,
           action: () => this.$emit('add-variable'),
         },
       ]

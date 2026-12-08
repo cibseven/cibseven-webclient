@@ -65,7 +65,7 @@ const actions = (wrapper) => groupProps(wrapper).actions
 const keys = (wrapper) => actions(wrapper).map(action => action.key)
 const find = (wrapper, key) => actions(wrapper).find(action => action.key === key)
 // What ActionsGroup shows: an action without `isVisible` is visible
-const isShown = (action) => typeof action.isVisible === 'function' ? action.isVisible(action) : action.isVisible !== false
+const isShown = (action) => action.isVisible !== false
 const shownKeys = (wrapper) => actions(wrapper).filter(isShown).map(action => action.key)
 
 describe('ProcessDefinitionActionsGroup.vue', () => {
@@ -158,7 +158,7 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
     [{ modelerEnabled: true }, true],
     [{ modelerEnabled: false }, false]
   ])('shows the modeler action only when the modeler is available (%j)', (config, visible) => {
-    expect(find(createWrapper({ config }), 'openModeler').isVisible()).toBe(visible)
+    expect(find(createWrapper({ config }), 'openModeler').isVisible).toBe(visible)
   })
 
   it('adds the configured deep link buttons as new-window links in their own group', () => {

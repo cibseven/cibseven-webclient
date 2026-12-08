@@ -52,8 +52,9 @@ const ENDED_STATES = ['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINAT
  *   the group then opens the instances of the definition, as the instance is gone
  *
  * Extension points for a component that extends this one (e.g. EE's ProcessInstanceActionsGroupEE):
- * - the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue
- * - the computed `is<Action>Visible` (suspend, activate, stop, delete history): when an action is offered
+ * - the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue; every CE
+ *   action is in the list, with `isVisible` telling whether it is offered, so the extension finds each
+ *   by its key and can change it, its visibility included
  * - the computed `actionsGroupOptions`: how ActionsGroup shows them
  */
 export default {
@@ -94,83 +95,61 @@ export default {
     // each pair at most, as in the rows of the instances table before (CIB7-2120)
     actions() {
       return [
-        ...(this.hasViewAction ? [this.viewAction] : []),
-        ...(this.isSuspendVisible ? [this.suspendAction] : []),
-        ...(this.isActivateVisible ? [this.activateAction] : []),
-        ...(this.isStopVisible ? [this.stopAction] : []),
-        ...(this.isDeleteHistoryVisible ? [this.deleteHistoryAction] : []),
-        ...this.deepLinkActions
+
+        { key: 'showInstance',
+          title: this.$t('process.showInstance'),
+          icon: 'mdi-eye-outline',
+          group: 'view',
+          isVisible: this.hasViewAction,
+          action: {
+            name: 'process',
+            params: { processKey: this.process.key, versionIndex: this.process.version, instanceId: this.instance.id },
+            query: {
+              ...this.$route.query,
+              ...(this.instance.tenantId ? { tenantId: this.instance.tenantId } : {}),
+              tab: 'variables'
+            }
+          }
+        },
+
+        { key: 'suspendInstance',
+          title: this.$t('process.suspendInstance'),
+          icon: 'mdi-pause-circle-outline',
+          group: 'instance',
+          isVisible: this.state === 'ACTIVE' && this.canSuspendProcessInstance(this.instance.id, this.process.key),
+          action: () => this.confirm(() => this.setSuspended(true), 'process-instance.confirm.suspend',
+            'process-instance.jobDefinitions.suspend')
+        },
+
+        { key: 'activateInstance',
+          title: this.$t('process.activateInstance'),
+          icon: 'mdi-play-circle-outline',
+          group: 'instance',
+          isVisible: this.state === 'SUSPENDED' && this.canSuspendProcessInstance(this.instance.id, this.process.key),
+          action: () => this.confirm(() => this.setSuspended(false), 'process-instance.confirm.activate',
+            'process-instance.jobDefinitions.activate')
+        },
+
+        { key: 'stopInstance',
+          title: this.$t('process.stopInstance'),
+          icon: 'mdi-stop-circle-outline',
+          group: 'instance',
+          isVisible: this.isRunning && this.canDeleteRuntimeProcessInstance(this.instance.id, this.process.key),
+          action: () => this.confirm(this.stopInstance, 'process-instance.confirm.stopInstance')
+        },
+
+        { key: 'deleteHistoryInstance',
+          title: this.$t('process.deleteHistoryInstance'),
+          icon: 'mdi-delete-outline',
+          group: 'instance',
+          isVisible: ENDED_STATES.includes(this.state) && this.canDeleteHistoryProcessInstance(this.process),
+          action: () => this.confirm(this.deleteHistory, 'process-instance.confirm.deleteHistoryInstance', 'confirm.delete')
+        },
+
+        ...this.deepLinkActions,
       ]
     },
 
-    isSuspendVisible() {
-      return this.state === 'ACTIVE' && this.canSuspendProcessInstance(this.instance.id, this.process.key)
-    },
-    isActivateVisible() {
-      return this.state === 'SUSPENDED' && this.canSuspendProcessInstance(this.instance.id, this.process.key)
-    },
-    isStopVisible() {
-      return this.isRunning && this.canDeleteRuntimeProcessInstance(this.instance.id, this.process.key)
-    },
-    isDeleteHistoryVisible() {
-      return ENDED_STATES.includes(this.state) && this.canDeleteHistoryProcessInstance(this.process)
-    },
-
-    viewAction() {
-      return {
-        key: 'showInstance',
-        title: this.$t('process.showInstance'),
-        icon: 'mdi-eye-outline',
-        group: 'view',
-        action: {
-          name: 'process',
-          params: { processKey: this.process.key, versionIndex: this.process.version, instanceId: this.instance.id },
-          query: {
-            ...this.$route.query,
-            ...(this.instance.tenantId ? { tenantId: this.instance.tenantId } : {}),
-            tab: 'variables'
-          }
-        }
-      }
-    },
-    suspendAction() {
-      return {
-        key: 'suspendInstance',
-        title: this.$t('process.suspendInstance'),
-        icon: 'mdi-pause-circle-outline',
-        group: 'instance',
-        action: () => this.confirm(() => this.setSuspended(true), 'process-instance.confirm.suspend',
-          'process-instance.jobDefinitions.suspend')
-      }
-    },
-    activateAction() {
-      return {
-        key: 'activateInstance',
-        title: this.$t('process.activateInstance'),
-        icon: 'mdi-play-circle-outline',
-        group: 'instance',
-        action: () => this.confirm(() => this.setSuspended(false), 'process-instance.confirm.activate',
-          'process-instance.jobDefinitions.activate')
-      }
-    },
-    stopAction() {
-      return {
-        key: 'stopInstance',
-        title: this.$t('process.stopInstance'),
-        icon: 'mdi-stop-circle-outline',
-        group: 'instance',
-        action: () => this.confirm(this.stopInstance, 'process-instance.confirm.stopInstance')
-      }
-    },
-    deleteHistoryAction() {
-      return {
-        key: 'deleteHistoryInstance',
-        title: this.$t('process.deleteHistoryInstance'),
-        icon: 'mdi-delete-outline',
-        group: 'instance',
-        action: () => this.confirm(this.deleteHistory, 'process-instance.confirm.deleteHistoryInstance', 'confirm.delete')
-      }
-    },
     deepLinkParams() {
       return processInstanceDeepLinkParams(this.instance, this.process, this.currentLanguage())
     },
@@ -190,7 +169,7 @@ export default {
             target: entry.target || '_blank'
           }
         })
-    }
+    },
   },
   methods: {
     confirm(ok, message, okTitle) {

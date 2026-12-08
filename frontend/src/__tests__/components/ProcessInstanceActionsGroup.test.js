@@ -64,8 +64,9 @@ function createWrapper({ instance = ACTIVE, config = {}, component = ProcessInst
 const groupProps = (wrapper) => wrapper.findComponent({ name: 'ActionsGroup' }).props()
 const actions = (wrapper) => groupProps(wrapper).actions
 const find = (wrapper, key) => actions(wrapper).find(action => action.key === key)
-// The group passes only the actions it offers, so ActionsGroup shows all of them
-const visibleKeys = (wrapper) => actions(wrapper).map(action => action.key)
+const keys = (wrapper) => actions(wrapper).map(action => action.key)
+// What ActionsGroup shows: an action without `isVisible` is visible
+const visibleKeys = (wrapper) => actions(wrapper).filter(action => action.isVisible !== false).map(action => action.key)
 
 // The permission checks of permissionsMixin, replaced by the component's own methods
 const withPermissions = (permissions) => ({
@@ -100,17 +101,22 @@ describe('ProcessInstanceActionsGroup.vue', () => {
     expect(visibleKeys(createWrapper({ instance }))).toEqual(keys)
   })
 
-  it('puts all its own actions in one group', () => {
-    expect(actions(createWrapper()).map(action => action.group)).toEqual(['instance', 'instance'])
+  it('lists all its actions in order, "View" in a group of its own and the others in one group', () => {
+    const wrapper = createWrapper()
+    expect(keys(wrapper)).toEqual(['showInstance', 'suspendInstance', 'activateInstance', 'stopInstance', 'deleteHistoryInstance'])
+    expect(actions(wrapper).map(action => action.group)).toEqual(['view', 'instance', 'instance', 'instance', 'instance'])
   })
 
-  // The visibility is decided by the group (`is<Action>Visible`), not by ActionsGroup
+  // Every action is in the list whatever the state, so an extension finds each by its key; a boolean
+  // `isVisible` tells ActionsGroup whether it is offered
   it.each([
     ['an active', { id: 'pi1', state: 'ACTIVE' }],
     ['a suspended', { id: 'pi1', state: 'SUSPENDED' }],
     ['a completed', { id: 'pi1', state: 'COMPLETED' }]
-  ])('passes its actions without isVisible for %s instance', (_, instance) => {
-    expect(actions(createWrapper({ instance })).every(action => action.isVisible === undefined)).toBe(true)
+  ])('passes all its actions with a boolean isVisible for %s instance', (_, instance) => {
+    const wrapper = createWrapper({ instance })
+    expect(keys(wrapper)).toHaveLength(5)
+    expect(actions(wrapper).every(action => typeof action.isVisible === 'boolean')).toBe(true)
   })
 
   it.each([
@@ -240,7 +246,7 @@ describe('ProcessInstanceActionsGroup.vue', () => {
 
     it('leads with "View", a link to the instance page that keeps the query of the list', () => {
       const wrapper = listWrapper({ instance: { ...ACTIVE, tenantId: 't1' } })
-      expect(actions(wrapper).map(action => action.key)).toEqual(['showInstance', 'suspendInstance', 'stopInstance'])
+      expect(visibleKeys(wrapper)).toEqual(['showInstance', 'suspendInstance', 'stopInstance'])
       expect(find(wrapper, 'showInstance')).toMatchObject({
         title: 'process.showInstance', icon: 'mdi-eye-outline',
         action: {
@@ -249,11 +255,11 @@ describe('ProcessInstanceActionsGroup.vue', () => {
           query: { q: 'x', tenantId: 't1', tab: 'variables' }
         }
       })
-      expect(find(wrapper, 'showInstance').isVisible).toBeUndefined()
+      expect(find(wrapper, 'showInstance').isVisible).toBe(true)
     })
 
-    it('has no "View" without the property', () => {
-      expect(find(createWrapper(), 'showInstance')).toBeUndefined()
+    it('hides "View" without the property', () => {
+      expect(find(createWrapper(), 'showInstance').isVisible).toBe(false)
     })
 
     // As in the rows before: "View", suspend or activate, and stop or delete; the deep links go behind the three dots

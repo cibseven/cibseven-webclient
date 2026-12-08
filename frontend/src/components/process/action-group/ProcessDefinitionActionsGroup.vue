@@ -54,7 +54,9 @@ import { getDeepLinkEntries, resolveDeepLinkLabel, buildDeepLinkUrl, processDefi
  * the instances changed their state too.
  *
  * Extension point: a component that extends this one (e.g. EE's ProcessDefinitionActionsGroupEE) overrides
- * the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue.
+ * the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue. Every CE action
+ * is in the list, with `isVisible` telling whether it is offered, so the extension finds each by its
+ * key and can change it, its visibility included.
  *
  * On a small display (SmallDisplay) the pinned button shows only its icon.
  */
@@ -77,7 +79,7 @@ export default {
           tooltip: this.$t('process.suspendProcess.tooltip'),
           icon: 'mdi-pause-circle-outline',
           group: 'state',
-          isVisible: () => this.process.suspended === 'false',
+          isVisible: this.process.suspended === 'false',
           action: () => this.$refs.confirmSuspend.show(),
         },
 
@@ -86,7 +88,7 @@ export default {
           tooltip: this.$t('process.activateProcess.tooltip'),
           icon: 'mdi-play-circle-outline',
           group: 'state',
-          isVisible: () => this.process.suspended !== 'false',
+          isVisible: this.process.suspended !== 'false',
           action: () => this.$refs.confirmActivate.show(),
         },
 
@@ -103,7 +105,7 @@ export default {
           tooltip: this.$t('process.openModeler.tooltip'),
           icon: 'mdi-pencil-outline',
           group: 'process',
-          isVisible: () => !!this.permissionsModeler,
+          isVisible: !!this.permissionsModeler,
           action: { name: 'modeler', query: { processId: this.process.id, type: 'bpmn' } },
         },
 
