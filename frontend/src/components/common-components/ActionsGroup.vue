@@ -44,10 +44,10 @@
         <span class="mdi mdi-18px mdi-dots-vertical" aria-hidden="true"></span>
       </button>
 
-      <button v-else ref="toggleButton" :class="['btn btn-sm', 'btn-light']"
+      <button v-else ref="toggleButton" :class="['btn btn-sm', 'btn-light', 'd-inline-flex align-items-center']"
         :aria-haspopup="true" :aria-expanded="String(menuOpen)" :aria-label="toggleLabel" :title="toggleTooltip"
         @click="toggleMenu" @keydown="onToggleKeydown">
-        {{ toggleLabel }}
+        <span class="ms-1">{{ toggleLabel }}</span>
         <span :class="['mdi mdi-18px ms-1', menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down']" aria-hidden="true"></span>
       </button>
 

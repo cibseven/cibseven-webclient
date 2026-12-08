@@ -110,7 +110,7 @@ describe('CellActionButton', () => {
   it('renders a light button with text in the light variant, the icon spaced from the text', () => {
     wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Edit', icon: 'mdi-pencil', variant: 'light' }, slots: { default: 'Edit' } })
     const button = wrapper.find('button')
-    expect(button.classes()).toEqual(expect.arrayContaining(['btn', 'btn-sm', 'btn-light']))
+    expect(button.classes()).toEqual(expect.arrayContaining(['btn', 'btn-sm', 'btn-light', 'd-inline-flex', 'align-items-center']))
     expect(button.classes()).not.toContain('hovered-button')
     expect(button.find('.mdi-pencil').classes()).toContain('me-1')
   })

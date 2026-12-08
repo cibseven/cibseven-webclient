@@ -69,9 +69,11 @@ export default {
     rel() {
       return this.target === '_blank' ? 'noopener noreferrer' : undefined
     },
+    // A light button centres its icon and its text: the 18px icon is taller than the text, which would
+    // otherwise sit on the baseline below the middle
     variantClasses() {
       return this.variant === 'light'
-        ? { link: 'btn btn-sm btn-light', button: 'btn btn-sm btn-light' }
+        ? { link: 'btn btn-sm btn-light d-inline-flex align-items-center', button: 'btn btn-sm btn-light d-inline-flex align-items-center' }
         : { link: 'rounded hovered-link', button: 'btn btn-link hovered-button' }
     }
   },

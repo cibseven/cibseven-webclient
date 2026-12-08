@@ -219,6 +219,8 @@ describe('ActionsGroup.vue', () => {
       expect(button.text()).toBe('actionsGroup.actions')
       expect(button.classes()).toContain('btn-light')
       expect(button.classes()).not.toContain('btn-link')
+      // the text and the taller chevron are centred, not on one baseline
+      expect(button.classes()).toEqual(expect.arrayContaining(['d-inline-flex', 'align-items-center']))
       const icons = button.findAll('.mdi')
       expect(icons).toHaveLength(1)
       expect(icons[0].classes()).toContain('mdi-chevron-down')
