@@ -75,6 +75,14 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
     expect(groupProps(wrapper)).toMatchObject({ pinnedButtons: 1, inlineText: true, tooltip: 'actionsGroup.tooltip.process-definition' })
   })
 
+  // SmallDisplay (tested on its own) sets smallDisplay from the window width
+  it('extends SmallDisplay and shows only the icon of the pinned button on a small display', async () => {
+    expect(ProcessDefinitionActionsGroup.extends.name).toBe('SmallDisplay')
+    const wrapper = createWrapper()
+    await wrapper.setData({ smallDisplay: true })
+    expect(groupProps(wrapper)).toMatchObject({ pinnedButtons: 1, inlineText: false })
+  })
+
   // The export of the instances is in ProcessDefinitionInstancesActionsGroup, above their table
   it('lists the actions in order: state, download, modeler, deployment', () => {
     const wrapper = createWrapper()

@@ -68,6 +68,8 @@ export default {
     process: { type: Object, required: true },
     // Lead with a "View" action that opens the instance, for a list of instances
     hasViewAction: { type: Boolean, default: false },
+    // Whether the display is small, affecting how actions are shown
+    smallDisplay: { type: Boolean, default: false }
   },
   computed: {
     // A history instance has a state; a runtime one only tells whether it is suspended or ended
@@ -83,8 +85,8 @@ export default {
     // and the end action are icon buttons; in the header, the first action is a button with text
     actionsGroupOptions() {
       return this.hasViewAction
-        ? { pinnedButtons: 3, inlineText: false, toggleSize: 'sm' }
-        : { pinnedButtons: 1, inlineText: true }
+        ? { pinnedButtons: this.smallDisplay ? 0 :3, inlineText: false, toggleSize: 'sm' }
+        : { pinnedButtons: 1, inlineText: !this.smallDisplay }
     },
     // Suspend or activate, then stop or delete the history: the state of the instance shows one of
     // each pair at most, as in the rows of the instances table before (CIB7-2120)

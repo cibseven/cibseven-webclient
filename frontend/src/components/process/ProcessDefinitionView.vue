@@ -23,6 +23,7 @@
         @state-changed="$refs.process?.refreshInstances()" />
       <ProcessInstanceActionsGroup v-else-if="process && selectedInstance" class="ms-auto me-3"
         :process="process" :instance="selectedInstance"
+        :small-display="smallDisplay"
         @state-changed="onInstanceStateChanged" @instance-stopped="reloadInstance()" @instance-deleted="onInstanceDeleted()" />
     </div>
     <SidebarsFlow ref="sidebars" class="border-top overflow-auto fixed-left-sidebar" :left-open="leftOpen" @update:left-open="onLeftOpenChanged" :left-caption="shortendLeftCaption">
@@ -86,6 +87,7 @@ import ProcessDetailsSidebar from '@/components/process/ProcessDetailsSidebar.vu
 import ProcessInstanceView from '@/components/process/ProcessInstanceView.vue'
 import ProcessInstanceDetailsSidebar from '@/components/process/ProcessInstanceDetailsSidebar.vue'
 import WarningBox from '@/components/common-components/WarningBox.vue'
+import SmallDisplay from '@/components/common-components/SmallDisplay.js'
 import { SidebarsFlow, TaskPopper, BWaitingBox } from '@cib/common-frontend'
 import { mapGetters, mapActions } from 'vuex'
 import { formatDate } from '@/utils/dates.js'
@@ -108,6 +110,8 @@ function getStringObjByKeys(keys, obj) { // TODO rewrite to use join()
 
 export default {
   name: 'ProcessDefinitionView',
+  // `smallDisplay` sets how the instance actions in the header are shown
+  extends: SmallDisplay,
   components: { ProcessInstancesView, ProcessDefinitionActionsGroup, ProcessInstanceActionsGroup, ProcessDetailsSidebar, ProcessInstanceView, ProcessInstanceDetailsSidebar, SidebarsFlow, TaskPopper, WarningBox, BWaitingBox },
   mixins: [sidebarOpenPersistenceMixin],
   props: {

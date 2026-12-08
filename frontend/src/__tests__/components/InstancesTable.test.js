@@ -14,25 +14,26 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createStore } from 'vuex'
 import InstancesTable from '@/components/process/tables/InstancesTable.vue'
 
 describe('InstancesTable', () => {
-  // The actions of a row are a ProcessInstanceActionsGroup with has-view-action, see its tests
+  // The actions of a row are a ProcessInstanceActionsGroup with has-view-action, told whether the display is small; see its tests
   describe('row actions', () => {
+    const instances = () => [
+      { id: 'pi-1', state: 'ACTIVE', processDefinitionKey: 'invoice', processDefinitionVersion: 2, incidents: [] },
+      { id: 'pi-2', state: 'COMPLETED', processDefinitionKey: 'invoice', processDefinitionVersion: 2, tenantId: 't1', incidents: [] }
+    ]
+    const process = { id: 'invoice:2:p1', key: 'invoice', version: 2 }
+
     // FlowTable renders the actions cell of each row; the row group is a stub that records its props
-    it('renders ProcessInstanceActionsGroup with "View" in each row, wired to the table', async () => {
-      const instances = [
-        { id: 'pi-1', state: 'ACTIVE', processDefinitionKey: 'invoice', processDefinitionVersion: 2, incidents: [] },
-        { id: 'pi-2', state: 'COMPLETED', processDefinitionKey: 'invoice', processDefinitionVersion: 2, tenantId: 't1', incidents: [] }
-      ]
-      const process = { id: 'invoice:2:p1', key: 'invoice', version: 2 }
+    const mountTable = (rows) => {
       const showSuccess = vi.fn()
       const store = createStore({ modules: { instances: {
         namespaced: true,
-        getters: { instances: () => instances },
+        getters: { instances: () => rows },
         actions: { loadInstances: () => [], resetInstances: () => {} }
       } } })
       const wrapper = mount(InstancesTable, {
@@ -46,15 +47,20 @@ describe('InstancesTable', () => {
           },
           stubs: {
             FlowTable: { props: ['items'], template: '<div><div v-for="item in items" :key="item.id"><slot name="cell(actions)" :item="item" /></div></div>' },
-            ProcessInstanceActionsGroup: { name: 'ProcessInstanceActionsGroup', props: { instance: Object, process: Object, hasViewAction: Boolean }, template: '<button class="group-button"></button>' },
+            ProcessInstanceActionsGroup: { name: 'ProcessInstanceActionsGroup', props: { instance: Object, process: Object, hasViewAction: Boolean, smallDisplay: Boolean }, template: '<button class="group-button"></button>' },
             SuccessAlert: { name: 'SuccessAlert', methods: { show: showSuccess }, template: '<div></div>' },
             BWaitingBox: true
           }
         }
       })
-      const groups = wrapper.findAllComponents({ name: 'ProcessInstanceActionsGroup' })
-      expect(groups).toHaveLength(2)
-      expect(groups[1].props()).toEqual({ instance: instances[1], process, hasViewAction: true })
+      return { wrapper, showSuccess, groups: () => wrapper.findAllComponents({ name: 'ProcessInstanceActionsGroup' }) }
+    }
+
+    it('renders ProcessInstanceActionsGroup with "View" in each row, wired to the table', async () => {
+      const rows = instances()
+      const { wrapper, showSuccess, groups } = mountTable(rows)
+      expect(groups()).toHaveLength(2)
+      expect(groups()[1].props()).toEqual({ instance: rows[1], process, hasViewAction: true, smallDisplay: false })
 
       // the row opens the instance on a click: a click on the actions must not reach it
       const onRowClick = vi.fn()
@@ -62,14 +68,44 @@ describe('InstancesTable', () => {
       await wrapper.findAll('.group-button')[0].trigger('click')
       expect(onRowClick).not.toHaveBeenCalled()
 
-      groups[0].vm.$emit('state-changed', 'SUSPENDED')
-      expect(instances[0].state).toBe('SUSPENDED')
+      groups()[0].vm.$emit('state-changed', 'SUSPENDED')
+      expect(rows[0].state).toBe('SUSPENDED')
 
       expect(showSuccess).not.toHaveBeenCalled()
-      groups[1].vm.$emit('instance-deleted')
+      groups()[1].vm.$emit('instance-deleted')
       expect(wrapper.emitted('instance-deleted')).toHaveLength(1)
       expect(showSuccess).toHaveBeenCalledOnce()
       wrapper.unmount()
+    })
+
+    // jsdom has no matchMedia: a fake media query list that can change its match; SmallDisplay.test.js tests the base
+    describe('on a small display', () => {
+      let query
+      beforeEach(() => {
+        query = {
+          matches: true,
+          listeners: [],
+          addEventListener: vi.fn((type, listener) => query.listeners.push(listener)),
+          removeEventListener: vi.fn(),
+          change(matches) { query.matches = matches; query.listeners.forEach(listener => listener(query)) }
+        }
+        window.matchMedia = vi.fn(() => query)
+      })
+      afterEach(() => {
+        delete window.matchMedia
+      })
+
+      it('tells the row groups, and follows a change of the display size', async () => {
+        const { wrapper, groups } = mountTable(instances())
+        await wrapper.vm.$nextTick()
+        expect(groups().map(group => group.props('smallDisplay'))).toEqual([true, true])
+        expect(groups().map(group => group.props('hasViewAction'))).toEqual([true, true])
+
+        query.change(false)
+        await wrapper.vm.$nextTick()
+        expect(groups().map(group => group.props('smallDisplay'))).toEqual([false, false])
+        wrapper.unmount()
+      })
     })
 
     it('shows the new state of a suspended or activated instance in its row', () => {

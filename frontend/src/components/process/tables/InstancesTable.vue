@@ -72,9 +72,12 @@
       </template>
 
       <template v-slot:cell(actions)="table">
-        <!-- the row opens the instance on a click: the clicks on the actions stay here -->
+        <!-- the row opens the instance on a click: the clicks on the actions stay here; on a small
+          display the row click is the only way to open it, which keeps the row actions short -->
         <div @click.stop>
-          <ProcessInstanceActionsGroup :instance="table.item" :process="process" has-view-action
+          <ProcessInstanceActionsGroup :instance="table.item" :process="process"
+            :has-view-action="true"
+            :small-display="smallDisplay"
             @state-changed="onStateChanged(table.item, $event)"
             @instance-stopped="onInstanceRemoved()" @instance-deleted="onInstanceRemoved()" />
         </div>
@@ -97,9 +100,12 @@ import { CopyableActionButton, FlowTable, SuccessAlert, BWaitingBox } from '@cib
 import { formatDate, formatDateForTooltips } from '@/utils/dates.js'
 import { mapGetters, mapActions } from 'vuex'
 import ProcessInstanceActionsGroup from '@/components/process/action-group/ProcessInstanceActionsGroup.vue'
+import SmallDisplay from '@/components/common-components/SmallDisplay.js'
 
 export default {
   name: 'InstancesTable',
+  // `smallDisplay` leaves "View" out of the row actions
+  extends: SmallDisplay,
   components: { FlowTable, SuccessAlert, BWaitingBox, CopyableActionButton, ProcessInstanceActionsGroup },
   emits: ['instance-deleted', 'filter-instances','load-statistics'],
   mixins: [copyToClipboardMixin],

@@ -221,3 +221,17 @@ describe('ProcessDefinitionView - mounted', () => {
     expect(ProcessService.findProcessById).not.toHaveBeenCalled()
   })
 })
+
+describe('ProcessDefinitionView - small display', () => {
+  // SmallDisplay (tested on its own) sets smallDisplay from the window width
+  it('extends SmallDisplay and tells the instance actions in the header', async () => {
+    expect(ProcessDefinitionView.extends.name).toBe('SmallDisplay')
+    const wrapper = createWrapper({ instanceId: 'pi2' })
+    await flushPromises()
+    const group = () => wrapper.findComponent({ name: 'ProcessInstanceActionsGroup' })
+    expect(group().props('smallDisplay')).toBe(false)
+
+    await wrapper.setData({ smallDisplay: true })
+    expect(group().props('smallDisplay')).toBe(true)
+  })
+})

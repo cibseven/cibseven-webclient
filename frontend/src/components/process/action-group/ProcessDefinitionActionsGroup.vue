@@ -18,7 +18,7 @@
 -->
 <template>
   <div class="d-inline-block">
-    <ActionsGroup :actions="actions" :pinned-buttons="1" :inline-text="true" :tooltip="$t('actionsGroup.tooltip.process-definition')" />
+    <ActionsGroup :actions="actions" :pinned-buttons="1" :inline-text="!smallDisplay" :tooltip="$t('actionsGroup.tooltip.process-definition')" />
 
     <ConfirmDialog ref="confirmActivate" @ok="setSuspended(false)" :ok-title="$t('process-instance.jobDefinitions.activate')">
       <p>{{ $t('process.confirm.activate') }}</p>
@@ -39,6 +39,7 @@
 <script>
 import { SuccessAlert, ConfirmDialog } from '@cib/common-frontend'
 import ActionsGroup from '@/components/common-components/ActionsGroup.vue'
+import SmallDisplay from '@/components/common-components/SmallDisplay.js'
 import { permissionsMixin } from '@/permissions.js'
 import navigationPermissionsMixin from '@/mixins/navigationPermissionsMixin.js'
 import { ProcessService, getServicesBasePath } from '@/services.js'
@@ -54,9 +55,12 @@ import { getDeepLinkEntries, resolveDeepLinkLabel, buildDeepLinkUrl, processDefi
  *
  * Extension point: a component that extends this one (e.g. EE's ProcessDefinitionActionsGroupEE) overrides
  * the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue.
+ *
+ * On a small display (SmallDisplay) the pinned button shows only its icon.
  */
 export default {
   name: 'ProcessDefinitionActionsGroup',
+  extends: SmallDisplay,
   components: { ActionsGroup, ConfirmDialog, SuccessAlert },
   mixins: [permissionsMixin, navigationPermissionsMixin],
   inject: ['currentLanguage'],
