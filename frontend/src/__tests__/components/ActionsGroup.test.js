@@ -251,7 +251,13 @@ describe('ActionsGroup.vue', () => {
       const content = toggle(wrapper).find('[title]')
       expect(content.attributes('title')).toBe('Actions of invoice.bpmn')
       expect(content.text()).toBe(toggleSize === 'lg' ? 'actionsGroup.actions' : '')
-      expect(content.findAll('.mdi')).toHaveLength(1)
+      expect(toggle(wrapper).findAll('.mdi')).toHaveLength(1)
+    })
+
+    // The sm toggle is an icon, as the icon-only inline buttons; the lg one has text, as the light ones
+    it.each([['lg', 'btn-light'], ['sm', 'btn-link']])('gives the %s toggle the %s variant', (toggleSize, variantClass) => {
+      createWrapper({ actions: actionsOf(2), toggleSize })
+      expect(toggle(wrapper).classes()).toContain(variantClass)
     })
 
     it('shows a chevron after the text that points down when closed and up when open', async () => {

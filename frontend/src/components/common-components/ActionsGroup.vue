@@ -33,18 +33,18 @@
       </CellActionButton>
     </template>
 
-    <b-dropdown v-if="menuActions.length > 0" ref="dropdown" class="actions-group-menu" variant="light" toggle-class="btn-sm"
+    <b-dropdown v-if="menuActions.length > 0" ref="dropdown" class="actions-group-menu" :variant="toggleSizeSmall ? 'link' : 'light'" toggle-class="btn-sm"
       no-caret right :label="toggleLabel" @shown="onShown" @hidden="onHidden" @keydown="onToggleKeydown">
+
       <!-- b-dropdown puts no title on its toggle button, so the tooltip is on its content -->
       <template #button-content>
-        <span :title="toggleTooltip">
-          <span v-if="toggleSize === 'sm'" class="mdi mdi-18px mdi-dots-vertical me-1" aria-hidden="true"></span>
-          <template v-else>
-            {{ toggleLabel }}
-            <span :class="['mdi mdi-18px ms-1', menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down']" aria-hidden="true"></span>
-          </template>
+        <span v-if="toggleSizeSmall" class="mdi mdi-18px mdi-dots-vertical me-1" aria-hidden="true" :title="toggleTooltip"></span>
+        <span v-else :title="toggleTooltip">
+          {{ toggleLabel }}
+          <span :class="['mdi mdi-18px ms-1', menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down']" aria-hidden="true"></span>
         </span>
       </template>
+
       <li v-for="section in menuSections" :key="actionKey(section[0])" class="actions-group-section" role="none">
         <ul class="list-unstyled m-0" role="group">
           <template v-for="entry in section" :key="actionKey(entry)">
@@ -152,6 +152,9 @@ export default {
     },
     toggleTooltip() {
       return this.tooltip
+    },
+    toggleSizeSmall() {
+      return this.toggleSize === 'sm'
     }
   },
   methods: {
