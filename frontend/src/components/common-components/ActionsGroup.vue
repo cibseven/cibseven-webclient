@@ -336,6 +336,18 @@ export default {
   /* keeps the hover background of the items inside the rounded corners */
   overflow: hidden;
 }
+/* The keyboard focus ring of the menu items, as in the menus of the header (CIBHeaderFlow): the
+   theme's dark 2px ring, inside the item, so the clipping of the menu does not cut off its sides.
+   It is an inset shadow, as b-dropdown-item-button sets `outline-offset: 0 !important` inline. An
+   inset shadow starts inside the border, so the theme's 4px left border of .dropdown-item (the
+   marker of the active item) gives way to as much padding: the ring reaches the edge of the menu,
+   and the text stays where it is */
+.actions-group :deep(.actions-group-menu .dropdown-item:focus-visible) {
+  outline: none !important;
+  border-left-width: 0 !important;
+  padding-left: calc(0.7rem + 4px) !important;
+  box-shadow: inset 0 0 0 2px var(--bs-dark) !important;
+}
 .actions-group-section {
   padding: 4px 0;
   border-bottom: 1px solid var(--bs-gray-400);
