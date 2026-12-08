@@ -21,25 +21,16 @@
     role="group" :aria-label="toggleTooltip || toggleLabel">
 
     <template v-for="entry in inlineActions" :key="actionKey(entry)">
-      <!-- b-button's `to` loses the href of its router-link, so a route action uses router-link directly.
-           A disabled action is a disabled button whatever its kind: a link cannot be disabled -->
-      <router-link v-if="isRoute(entry) && isEnabled(entry)" :to="entry.action" :class="['actions-group-button btn btn-sm text-decoration-none', 'btn-' + inlineVariant(entry)]"
-        :title="actionTooltip(entry)" :aria-label="showInlineText(entry) ? null : actionLabel(entry)">
-        <span v-if="entry.icon" :class="[iconClass(entry.icon), { 'me-1': showInlineText(entry) }]" aria-hidden="true"></span>
-        <template v-if="showInlineText(entry)">{{ actionLabel(entry) }}</template>
-      </router-link>
-      <b-button v-else :variant="inlineVariant(entry)" size="sm" class="actions-group-button text-decoration-none"
-        :href="isLink(entry) ? entry.action : null"
-        :role="isLink(entry) ? 'link' : null"
-        :target="isLink(entry) ? entry.target : null"
-        :rel="isLink(entry) ? linkRel(entry) : null"
-        :title="actionTooltip(entry)"
-        :disabled="!isEnabled(entry)"
-        :aria-label="showInlineText(entry) ? null : actionLabel(entry)"
-        @click="runCallback(entry, $event)">
-        <span v-if="entry.icon" :class="[iconClass(entry.icon), { 'me-1': showInlineText(entry) }]" aria-hidden="true"></span>
-        <template v-if="showInlineText(entry)">{{ actionLabel(entry) }}</template>
-      </b-button>
+      <CellActionButton class="actions-group-button" :variant="showInlineText(entry) ? 'light' : 'link'"
+        :to="isRoute(entry) ? entry.action : undefined"
+        :href="isUrl(entry) ? entry.action : undefined"
+        :target="isUrl(entry) ? entry.target : undefined"
+        :icon="entry.icon" :title="actionTooltip(entry)" :disabled="!isEnabled(entry)"
+        :aria-label="showInlineText(entry) ? undefined : actionLabel(entry)"
+        @click="onInlineClick(entry, $event)">
+        <!-- only a button with text gets the slot: CellActionButton spaces its icon from it -->
+        <template v-if="showInlineText(entry)" #default>{{ actionLabel(entry) }}</template>
+      </CellActionButton>
     </template>
 
     <b-dropdown v-if="menuActions.length > 0" ref="dropdown" class="actions-group-menu" variant="light" toggle-class="btn-sm"
@@ -80,6 +71,8 @@
 </template>
 
 <script>
+import CellActionButton from '@/components/common-components/CellActionButton.vue'
+
 /**
  * A row of action buttons: the first `pinnedButtons` actions are shown inline and the rest go
  * into a popup menu behind an "Actions" toggle, or a three-dots one (`toggleSize` 'sm') (CIB7-2120). A menu never holds a single
@@ -103,6 +96,7 @@
  */
 export default {
   name: 'ActionsGroup',
+  components: { CellActionButton },
   emits: [],
   props: {
     actions: {
@@ -173,10 +167,6 @@ export default {
     isRoute(action) {
       return action.action !== null && typeof action.action === 'object'
     },
-    // A URL action that can be followed: a disabled one is a plain disabled button
-    isLink(action) {
-      return this.isUrl(action) && this.isEnabled(action)
-    },
     isEnabled(action) {
       const enabled = action.isEnabled
       return typeof enabled === 'function' ? enabled(action) : enabled !== false
@@ -192,18 +182,17 @@ export default {
     iconClass(icon) {
       return icon.startsWith('mdi-') ? ['mdi mdi-18px', icon] : [icon]
     },
-    // A button with text is a light button; an icon-only one stays a link button
-    inlineVariant(action) {
-      return this.showInlineText(action) ? 'light' : 'link text-secondary'
-    },
     showInlineText(action) {
       return this.inlineText || !action.icon
     },
-    linkRel(action) {
-      return this.isUrl(action) && action.target === '_blank' ? 'noopener noreferrer' : null
-    },
     menuHref(action) {
       return this.isRoute(action) ? this.$router.resolve(action.action).href : action.action
+    },
+    // CellActionButton keeps its click from the document, where the menu would see it and close:
+    // an inline action closes the menu itself
+    onInlineClick(action, event) {
+      this.$refs.dropdown?.hide()
+      this.runCallback(action, event)
     },
     runCallback(action, event) {
       if (this.isCallback(action) && this.isEnabled(action)) action.action(action, event)
@@ -298,10 +287,6 @@ export default {
 </script>
 
 <style lang="css" scoped>
-/* The icon-only buttons show a background on hover */
-.actions-group .btn-link:hover {
-  background-color: var(--bs-secondary-bg);
-}
 /* The menu looks like the one of the navigation (NavCluster): a thin border, and sections that
    space the items, so the menu does not */
 .actions-group :deep(.actions-group-menu .dropdown-menu) {

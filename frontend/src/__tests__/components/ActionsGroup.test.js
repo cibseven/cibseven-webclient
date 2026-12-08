@@ -170,7 +170,7 @@ describe('ActionsGroup.vue', () => {
       ], pinnedButtons: 1 })
       const [blank, same] = inlineButtons(wrapper)
       expect(blank.element.tagName).toBe('A')
-      expect(blank.attributes()).toMatchObject({ href: 'https://example.org/docs', target: '_blank', rel: 'noopener noreferrer', role: 'link' })
+      expect(blank.attributes()).toMatchObject({ href: 'https://example.org/docs', target: '_blank', rel: 'noopener noreferrer' })
       expect(same.attributes('target')).toBeUndefined()
       expect(same.attributes('rel')).toBeUndefined()
     })
@@ -185,9 +185,26 @@ describe('ActionsGroup.vue', () => {
       expect(link.classes()).toEqual(expect.arrayContaining(['btn', 'btn-sm', 'btn-light']))
     })
 
-    it('render an icon-only route action as a link button', () => {
+    it('render an icon-only route action as a simple icon link', () => {
       createWrapper({ actions: [{ title: 'Open', icon: 'mdi-eye', action: { name: 'deployment', params: { id: 'd1' } } }] })
-      expect(inlineButtons(wrapper)[0].classes()).toContain('btn-link')
+      expect(inlineButtons(wrapper)[0].classes()).toContain('hovered-link')
+    })
+
+    // The inline buttons are CellActionButtons, which keep their click from the row and the document
+    it('uses CellActionButton for the inline actions, with the light variant for a button with text', () => {
+      createWrapper({ actions: [{ title: 'Edit', icon: 'mdi-pencil', action: () => {} }, { title: 'Open', icon: 'mdi-eye', action: () => {} }], inlineText: true, pinnedButtons: 2 })
+      const buttons = wrapper.findAllComponents({ name: 'CellActionButton' })
+      expect(buttons.map(button => button.props('variant'))).toEqual(['light', 'light'])
+      expect(buttons[0].props()).toMatchObject({ title: 'Edit', icon: 'mdi-pencil', disabled: false })
+    })
+
+    it('closes an open menu on a click on an inline action', async () => {
+      const action = vi.fn()
+      createWrapper({ actions: [{ title: 'Edit', icon: 'mdi-pencil', action }, { title: 'A' }, { title: 'B' }], pinnedButtons: 1 })
+      const hide = vi.spyOn(wrapper.vm.$refs.dropdown, 'hide')
+      await inlineButtons(wrapper)[0].trigger('click')
+      expect(hide).toHaveBeenCalledOnce()
+      expect(action).toHaveBeenCalledOnce()
     })
   })
 
