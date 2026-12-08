@@ -18,11 +18,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { BButton, BDropdown, BDropdownItem, BDropdownItemButton } from '@cib/common-frontend'
+import { BButton, BDropdownItem, BDropdownItemButton } from '@cib/common-frontend'
 import ActionsGroup from '@/components/common-components/ActionsGroup.vue'
 
-// Mounted with the real b-button and b-dropdown family from @cib/common-frontend, because the
-// markup and keyboard behaviour under test are partly theirs (roles, toggle, open state).
+// Mounted with the real b-button and dropdown items from @cib/common-frontend, because the
+// markup under test is partly theirs (roles); the dropdown itself is ActionsGroup's own.
 
 function createTestRouter() {
   const component = { template: '<div></div>' }
@@ -50,7 +50,6 @@ function createWrapper(props = {}, router = createTestRouter()) {
       mocks: { $t: (key) => key },
       stubs: {
         'b-button': BButton,
-        'b-dropdown': BDropdown,
         'b-dropdown-item': BDropdownItem,
         'b-dropdown-item-button': BDropdownItemButton
       }
@@ -63,7 +62,8 @@ const actionsOf = (count, extra = {}) => Array.from({ length: count }, (_, i) =>
   title: `Action ${i + 1}`, icon: `mdi-icon-${i + 1}`, action: vi.fn(), ...extra
 }))
 
-const inlineButtons = (w) => w.findAll('.actions-group-button')
+// The inline actions are CellActionButtons; their wrappers read and click the rendered button or link
+const inlineButtons = (w) => w.findAllComponents({ name: 'CellActionButton' })
 const menuItems = (w) => w.findAll('[role="menuitem"]')
 const toggle = (w) => w.find('.actions-group-menu > button')
 const isOpen = (w) => w.find('.dropdown-menu').classes('show')
@@ -201,9 +201,10 @@ describe('ActionsGroup.vue', () => {
     it('closes an open menu on a click on an inline action', async () => {
       const action = vi.fn()
       createWrapper({ actions: [{ title: 'Edit', icon: 'mdi-pencil', action }, { title: 'A' }, { title: 'B' }], pinnedButtons: 1 })
-      const hide = vi.spyOn(wrapper.vm.$refs.dropdown, 'hide')
+      await toggle(wrapper).trigger('click')
+      expect(isOpen(wrapper)).toBe(true)
       await inlineButtons(wrapper)[0].trigger('click')
-      expect(hide).toHaveBeenCalledOnce()
+      expect(isOpen(wrapper)).toBe(false)
       expect(action).toHaveBeenCalledOnce()
     })
   })
@@ -234,7 +235,8 @@ describe('ActionsGroup.vue', () => {
       expect(button.text()).toBe('')
       const icons = button.findAll('.mdi')
       expect(icons).toHaveLength(1)
-      expect(icons[0].classes()).toEqual(expect.arrayContaining(['mdi-dots-vertical', 'me-1']))
+      expect(icons[0].classes()).toContain('mdi-dots-vertical')
+      expect(icons[0].classes()).not.toContain('me-1')
       expect(icons[0].attributes('aria-hidden')).toBe('true')
       expect(button.find('[title]').exists()).toBe(false)
     })
@@ -244,14 +246,66 @@ describe('ActionsGroup.vue', () => {
       expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('actionsGroup.actions')
     })
 
-    // b-dropdown puts no title on its toggle button, so the tooltip is on the content around the text and icons
     it.each(['lg', 'sm'])('shows the tooltip on the %s toggle and uses it as the name of the group', (toggleSize) => {
       createWrapper({ actions: actionsOf(2), tooltip: 'Actions of invoice.bpmn', toggleSize })
       expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('Actions of invoice.bpmn')
-      const content = toggle(wrapper).find('[title]')
-      expect(content.attributes('title')).toBe('Actions of invoice.bpmn')
-      expect(content.text()).toBe(toggleSize === 'lg' ? 'actionsGroup.actions' : '')
+      expect(toggle(wrapper).attributes('title')).toBe('Actions of invoice.bpmn')
+      expect(toggle(wrapper).text()).toBe(toggleSize === 'lg' ? 'actionsGroup.actions' : '')
       expect(toggle(wrapper).findAll('.mdi')).toHaveLength(1)
+    })
+
+    it('opens and closes the menu with the toggle, and tells it in aria-expanded', async () => {
+      createWrapper({ actions: actionsOf(2) })
+      expect(toggle(wrapper).attributes('aria-expanded')).toBe('false')
+      await toggle(wrapper).trigger('click')
+      expect(isOpen(wrapper)).toBe(true)
+      expect(toggle(wrapper).attributes('aria-expanded')).toBe('true')
+      expect(toggle(wrapper).find('.mdi-chevron-up').exists()).toBe(true)
+      await toggle(wrapper).trigger('click')
+      expect(isOpen(wrapper)).toBe(false)
+      expect(toggle(wrapper).attributes('aria-expanded')).toBe('false')
+    })
+
+    it('closes the menu on a click outside the group, and keeps it open on a click in the menu', async () => {
+      createWrapper({ actions: actionsOf(2) })
+      await toggle(wrapper).trigger('click')
+      wrapper.find('.dropdown-menu').element.click()
+      await nextTick()
+      expect(isOpen(wrapper)).toBe(true)
+      document.body.click()
+      await nextTick()
+      expect(isOpen(wrapper)).toBe(false)
+    })
+
+    // The toggle click is not stopped, so the open menu of another group closes
+    it('closes the open menu of another group when the menu of this one opens', async () => {
+      createWrapper({ actions: actionsOf(2) })
+      const first = wrapper
+      const second = mount(ActionsGroup, { props: { actions: actionsOf(2) }, attachTo: document.body, global: { plugins: [createTestRouter()], mocks: { $t: key => key } } })
+      await toggle(first).trigger('click')
+      await toggle(second).trigger('click')
+      expect(isOpen(first)).toBe(false)
+      expect(isOpen(second)).toBe(true)
+      second.unmount()
+    })
+
+    it('closes the menu on Escape wherever the focus is, and stops listening once closed', async () => {
+      createWrapper({ actions: actionsOf(2) })
+      await toggle(wrapper).trigger('click')
+      document.body.focus()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await nextTick()
+      expect(isOpen(wrapper)).toBe(false)
+      expect(document.activeElement).toBe(toggle(wrapper).element)
+
+      const removeWindow = vi.spyOn(window, 'removeEventListener')
+      const removeDocument = vi.spyOn(document, 'removeEventListener')
+      await toggle(wrapper).trigger('click')
+      await toggle(wrapper).trigger('click')
+      expect(removeWindow).toHaveBeenCalledWith('keydown', expect.any(Function), true)
+      expect(removeDocument).toHaveBeenCalledWith('click', expect.any(Function))
+      removeWindow.mockRestore()
+      removeDocument.mockRestore()
     })
 
     // The sm toggle is an icon, as the icon-only inline buttons; the lg one has text, as the light ones
@@ -527,7 +581,7 @@ describe('ActionsGroup.vue', () => {
     })
 
     // Bootstrap's keydown handler for .dropdown-menu is a capture listener on document and throws
-    // for b-dropdown menus (their toggle has no data-bs-toggle), so the handled keys must not
+    // for toggles without data-bs-toggle, as the one of ActionsGroup, so the handled keys must not
     // even reach the document's capture phase
     it('keeps the handled keys away from the document', async () => {
       const onDocument = vi.fn()

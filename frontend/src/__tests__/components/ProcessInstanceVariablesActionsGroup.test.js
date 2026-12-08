@@ -34,7 +34,7 @@ describe('ProcessInstanceVariablesActionsGroup.vue', () => {
   it('shows adding a variable as a button when the user may add one', () => {
     const wrapper = createWrapper({ canAddVariable: true })
     expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('actionsGroup.tooltip.process-variables')
-    const button = wrapper.find('.actions-group-button')
+    const button = wrapper.findComponent({ name: 'CellActionButton' })
     expect(button.text()).toBe('process-instance.addVariable')
     expect(button.find('.mdi-plus').exists()).toBe(true)
   })
@@ -45,7 +45,7 @@ describe('ProcessInstanceVariablesActionsGroup.vue', () => {
 
   it('emits adding a variable for the parent, which holds the dialog', async () => {
     const wrapper = createWrapper({ canAddVariable: true })
-    await wrapper.find('.actions-group-button').trigger('click')
+    await wrapper.findComponent({ name: 'CellActionButton' }).trigger('click')
     expect(wrapper.emitted('add-variable')).toHaveLength(1)
   })
 })

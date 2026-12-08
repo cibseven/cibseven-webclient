@@ -35,6 +35,16 @@ describe('CellActionButton', () => {
     expect(button.find('.mdi.mdi-18px.mdi-link').exists()).toBe(true)
   })
 
+  // A comment before the root would make the template a fragment in development
+  it.each([
+    ['a button', {}, 'BUTTON'],
+    ['a router link', { to: '/seven/auth/processes' }, 'A'],
+    ['a link', { href: 'https://example.org' }, 'A']
+  ])('has a single root element as %s', (_, props, tagName) => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Open', icon: 'mdi-eye', ...props } })
+    expect(wrapper.element.tagName).toBe(tagName)
+  })
+
   it('renders slot content without an icon', () => {
     wrapper = mountWithDefaults(CellActionButton, { props: { title: 'More' }, slots: { default: 'Load more' } })
     expect(wrapper.find('.mdi').exists()).toBe(false)

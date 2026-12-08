@@ -34,7 +34,7 @@ describe('ProcessDefinitionInstancesActionsGroup.vue', () => {
   it('shows the export of the instances as an icon button when instances are loaded', () => {
     const wrapper = createWrapper({ hasInstances: true })
     expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('actionsGroup.tooltip.process-instances')
-    const button = wrapper.find('.actions-group-button')
+    const button = wrapper.findComponent({ name: 'CellActionButton' })
     expect(button.text()).toBe('')
     expect(button.attributes('aria-label')).toBe('process.exportInstances')
     expect(button.attributes('title')).toBe('process.exportInstances')
@@ -45,7 +45,7 @@ describe('ProcessDefinitionInstancesActionsGroup.vue', () => {
   // Disabled, not hidden: the instances are emptied on each reload, and the row must not reflow
   it('disables the export when there are no instances to export', async () => {
     const wrapper = createWrapper({ hasInstances: false })
-    const button = wrapper.find('.actions-group-button')
+    const button = wrapper.findComponent({ name: 'CellActionButton' })
     expect(button.attributes('disabled')).toBeDefined()
     await button.trigger('click')
     expect(wrapper.emitted('export-instances')).toBeUndefined()
@@ -53,7 +53,7 @@ describe('ProcessDefinitionInstancesActionsGroup.vue', () => {
 
   it('emits the export of the instances for the parent, which holds them', async () => {
     const wrapper = createWrapper({ hasInstances: true })
-    await wrapper.find('.actions-group-button').trigger('click')
+    await wrapper.findComponent({ name: 'CellActionButton' }).trigger('click')
     expect(wrapper.emitted('export-instances')).toHaveLength(1)
   })
 })

@@ -21,7 +21,7 @@
     role="group" :aria-label="toggleTooltip || toggleLabel">
 
     <template v-for="entry in inlineActions" :key="actionKey(entry)">
-      <CellActionButton class="actions-group-button" :variant="showInlineText(entry) ? 'light' : 'link'"
+      <CellActionButton :variant="showInlineText(entry) ? 'light' : 'link'"
         :to="isRoute(entry) ? entry.action : undefined"
         :href="isUrl(entry) ? entry.action : undefined"
         :target="isUrl(entry) ? entry.target : undefined"
@@ -33,44 +33,54 @@
       </CellActionButton>
     </template>
 
-    <b-dropdown v-if="menuActions.length > 0" ref="dropdown" class="actions-group-menu" :variant="toggleSizeSmall ? 'link' : 'light'" toggle-class="btn-sm"
-      no-caret right :label="toggleLabel" @shown="onShown" @hidden="onHidden" @keydown="onToggleKeydown">
+    <!-- A Bootstrap dropdown, as b-dropdown of @cib/common-frontend renders it, with the toggle and
+         the clicks handled here: the toggle carries the tooltip, and a click is not stopped, so the
+         menus of other groups see it and close -->
+    <div v-if="menuActions.length > 0" ref="dropdown" class="dropdown actions-group-menu">
 
-      <!-- b-dropdown puts no title on its toggle button, so the tooltip is on its content -->
-      <template #button-content>
-        <span v-if="toggleSizeSmall" class="mdi mdi-18px mdi-dots-vertical me-1" aria-hidden="true" :title="toggleTooltip"></span>
-        <span v-else :title="toggleTooltip">
-          {{ toggleLabel }}
-          <span :class="['mdi mdi-18px ms-1', menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down']" aria-hidden="true"></span>
-        </span>
-      </template>
+      <button v-if="toggleSizeSmall" ref="toggleButton" :class="['btn btn-sm', 'btn-link', 'hovered-button']"
+        :aria-haspopup="true" :aria-expanded="String(menuOpen)" :aria-label="toggleLabel" :title="toggleTooltip"
+        @click="toggleMenu" @keydown="onToggleKeydown">
+        <span class="mdi mdi-18px mdi-dots-vertical" aria-hidden="true"></span>
+      </button>
 
-      <li v-for="section in menuSections" :key="actionKey(section[0])" class="actions-group-section" role="none">
-        <ul class="list-unstyled m-0" role="group">
-          <template v-for="entry in section" :key="actionKey(entry)">
-            <!-- b-dropdown-item(-button) has no disabled state: a disabled item stays focusable
-                 for the arrow keys, as WAI-ARIA asks, and does nothing -->
-            <li v-if="!isEnabled(entry)" role="none">
-              <button type="button" role="menuitem" class="dropdown-item disabled" aria-disabled="true" :title="actionTooltip(entry)">
+      <button v-else ref="toggleButton" :class="['btn btn-sm', 'btn-light']"
+        :aria-haspopup="true" :aria-expanded="String(menuOpen)" :aria-label="toggleLabel" :title="toggleTooltip"
+        @click="toggleMenu" @keydown="onToggleKeydown">
+        {{ toggleLabel }}
+        <span :class="['mdi mdi-18px ms-1', menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down']" aria-hidden="true"></span>
+      </button>
+
+      <ul class="dropdown-menu dropdown-menu-end" role="menu">
+        <li v-for="section in menuSections" :key="actionKey(section[0])" class="actions-group-section" role="none">
+          <ul class="list-unstyled m-0" role="group">
+            <template v-for="entry in section" :key="actionKey(entry)">
+              <!-- b-dropdown-item(-button) has no disabled state: a disabled item stays focusable
+                   for the arrow keys, as WAI-ARIA asks, and does nothing -->
+              <li v-if="!isEnabled(entry)" role="none">
+                <button type="button" role="menuitem" class="dropdown-item disabled" aria-disabled="true" :title="actionTooltip(entry)">
+                  <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
+                </button>
+              </li>
+              <b-dropdown-item-button v-else-if="isCallback(entry)" role="none" :title="actionTooltip(entry)"
+                @click="onMenuCallback(entry, $event)">
                 <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
-              </button>
-            </li>
-            <b-dropdown-item-button v-else-if="isCallback(entry)" role="none" :title="actionTooltip(entry)"
-              @click="onMenuCallback(entry, $event)">
-              <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
-            </b-dropdown-item-button>
-            <b-dropdown-item v-else role="none" :title="actionTooltip(entry)" :href="menuHref(entry)"
-              @click="onMenuLink(entry, $event)">
-              <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
-            </b-dropdown-item>
-          </template>
-        </ul>
-      </li>
-    </b-dropdown>
+              </b-dropdown-item-button>
+              <b-dropdown-item v-else role="none" :title="actionTooltip(entry)" :href="menuHref(entry)"
+                @click="onMenuLink(entry, $event)">
+                <span v-if="entry.icon" :class="[iconClass(entry.icon), 'me-2']" aria-hidden="true"></span>{{ actionLabel(entry) }}
+              </b-dropdown-item>
+            </template>
+          </ul>
+        </li>
+      </ul>
+
+    </div>
   </div>
 </template>
 
 <script>
+import { Dropdown } from 'bootstrap'
 import CellActionButton from '@/components/common-components/CellActionButton.vue'
 
 /**
@@ -90,9 +100,10 @@ import CellActionButton from '@/components/common-components/CellActionButton.vu
  * - `group`: neighbouring menu items of one group form a section; a line separates the sections
  * - `key`: unique key, falls back to `title`
  *
- * The menu is a b-dropdown with the WAI-ARIA menu button keyboard model added here, as
- * b-dropdown has none: arrow keys on the toggle open the menu, arrow keys, Home/End and
- * type-ahead move between the items, Escape and Tab close the menu.
+ * The menu is a Bootstrap dropdown with the WAI-ARIA menu button keyboard model added here, as
+ * Bootstrap's own works only for toggles with `data-bs-toggle`: arrow keys on the toggle open the
+ * menu, arrow keys, Home/End and type-ahead move between the items, Escape and Tab close the menu.
+ * A click outside the group closes it too.
  */
 export default {
   name: 'ActionsGroup',
@@ -120,7 +131,8 @@ export default {
     }
   },
   beforeUnmount() {
-    window.removeEventListener('keydown', this.onMenuKeydown, true)
+    this.removeMenuListeners()
+    if (this.$refs.toggleButton) Dropdown.getInstance(this.$refs.toggleButton)?.dispose()
   },
   computed: {
     visibleActions() {
@@ -194,20 +206,51 @@ export default {
     // CellActionButton keeps its click from the document, where the menu would see it and close:
     // an inline action closes the menu itself
     onInlineClick(action, event) {
-      this.$refs.dropdown?.hide()
+      this.hideMenu()
       this.runCallback(action, event)
     },
     runCallback(action, event) {
       if (this.isCallback(action) && this.isEnabled(action)) action.action(action, event)
     },
     toggleButton() {
-      return this.$refs.dropdown?.$refs.toggleButton
+      return this.$refs.toggleButton
     },
     menuItems() {
-      return Array.from(this.$refs.dropdown?.$el.querySelectorAll('[role="menuitem"]') ?? [])
+      return Array.from(this.$refs.dropdown?.querySelectorAll('[role="menuitem"]') ?? [])
+    },
+    // The menu is shown and hidden through Bootstrap, which positions it; the toggle may come and
+    // go with the menu actions, so its Dropdown is created when the menu opens
+    showMenu() {
+      if (this.menuOpen || !this.$refs.toggleButton) return
+      Dropdown.getOrCreateInstance(this.$refs.toggleButton).show()
+      this.menuOpen = true
+      // Bootstrap handles keydown on any .dropdown-menu from a capture listener on document, and
+      // fails for toggles without a data-bs-toggle attribute. A capture listener on window runs
+      // before it, so the menu keys are handled and stopped there.
+      window.addEventListener('keydown', this.onMenuKeydown, true)
+      document.addEventListener('click', this.onDocumentClick)
+      this.focusMenu()
+    },
+    hideMenu() {
+      if (!this.menuOpen) return
+      Dropdown.getInstance(this.$refs.toggleButton)?.hide()
+      this.menuOpen = false
+      this.removeMenuListeners()
+    },
+    toggleMenu() {
+      if (this.menuOpen) this.hideMenu()
+      else this.showMenu()
+    },
+    removeMenuListeners() {
+      window.removeEventListener('keydown', this.onMenuKeydown, true)
+      document.removeEventListener('click', this.onDocumentClick)
+    },
+    // A click outside the group closes the menu; one on the toggle or in the menu is handled there
+    onDocumentClick(event) {
+      if (!this.$refs.dropdown?.contains(event.target)) this.hideMenu()
     },
     closeMenu() {
-      this.$refs.dropdown.hide()
+      this.hideMenu()
       this.toggleButton()?.focus()
     },
     onMenuCallback(action, event) {
@@ -227,18 +270,6 @@ export default {
       }
       this.closeMenu()
     },
-    onShown() {
-      this.menuOpen = true
-      // Bootstrap handles keydown on any .dropdown-menu from a capture listener on document, and
-      // fails for b-dropdown menus, whose toggle has no data-bs-toggle attribute. A capture
-      // listener on window runs before it, so the menu keys are handled and stopped there.
-      window.addEventListener('keydown', this.onMenuKeydown, true)
-      this.focusMenu()
-    },
-    onHidden() {
-      this.menuOpen = false
-      window.removeEventListener('keydown', this.onMenuKeydown, true)
-    },
     focusMenu() {
       this.$nextTick(() => {
         const items = this.menuItems()
@@ -255,9 +286,15 @@ export default {
       this.stop(event)
       this.focusOnShow = event.key === 'ArrowUp' ? 'last' : 'first'
       if (this.menuOpen) this.focusMenu()
-      else this.$refs.dropdown.show()
+      else this.showMenu()
     },
     onMenuKeydown(event) {
+      // Escape closes the open menu wherever the focus is
+      if (event.key === 'Escape') {
+        this.stop(event)
+        this.closeMenu()
+        return
+      }
       const items = this.menuItems()
       const current = items.indexOf(event.target)
       if (current === -1) return
@@ -266,8 +303,7 @@ export default {
         case 'ArrowUp': this.stop(event); this.focusItem(items, current - 1); break
         case 'Home': this.stop(event); this.focusItem(items, 0); break
         case 'End': this.stop(event); this.focusItem(items, -1); break
-        case 'Escape': this.stop(event); this.closeMenu(); break
-        case 'Tab': this.$refs.dropdown.hide(); break
+        case 'Tab': this.hideMenu(); break
         default: this.typeAhead(event, items, current)
       }
     },
@@ -307,4 +343,32 @@ export default {
 .actions-group-section:last-child {
   border-bottom: 0;
 }
+
+.hovered-button {
+  display: block;
+  margin: 0px;
+  padding: 4px 8px;
+  border-radius: var(--bs-border-radius);
+  background-color: transparent;
+  color: var(--bs-secondary);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+/* The toggle of an open menu keeps the hover look */
+.hovered-button:not(:disabled):hover,
+.hovered-button[aria-expanded="true"] {
+  background-color: var(--bs-gray-500);
+}
+.hovered-button:not(:disabled):hover,
+.hovered-button[aria-expanded="true"],
+.hovered-button:focus-visible {
+  color: var(--bs-dark) !important;
+}
+.hovered-button:focus:not(:focus-visible) {
+  outline: 0 !important;
+}
+.hovered-button:focus-visible {
+  outline: 2px solid var(--bs-dark) !important;
+  outline-offset: -2px !important;
+}
+
 </style>

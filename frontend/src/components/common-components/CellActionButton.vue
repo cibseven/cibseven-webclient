@@ -17,7 +17,6 @@
 
 -->
 <template>
-  <!-- A disabled action is a disabled button whatever its kind: a link cannot be disabled -->
   <router-link v-bind="$attrs" v-if="to && !disabled" :to="to" :title="title" :aria-label="ariaLabel"
     :class="['text-decoration-none', variantClasses.link]">
     <span v-if="icon" :class="iconClasses" aria-hidden="true"></span>
@@ -39,7 +38,11 @@
 /**
  * The button of a table cell or an action group: a "simple icon" (`variant` 'link', the default),
  * or a light button with text (`variant` 'light'). It is a router link with `to`, a link with
- * `href`, and otherwise a button that emits `click`; the click does not reach the row.
+ * `href`, and otherwise a button that emits `click`; the click does not reach the row. A disabled
+ * one is a disabled button whatever its kind, as a link cannot be disabled.
+ *
+ * The template has no comment before its root: Vue keeps comments in development, which would
+ * make it a fragment, without a single root element for `$el` and the attributes.
  */
 export default {
   name: 'CellActionButton',

@@ -228,7 +228,7 @@ describe('ProcessInstanceActionsGroup.vue', () => {
           'b-dropdown-item-button': BDropdownItemButton }
       }
     })
-    expect(wrapper.findAll('.actions-group-button').map(button => button.text()))
+    expect(wrapper.findAllComponents({ name: 'CellActionButton' }).map(button => button.text()))
       .toEqual(['process.suspendInstance', 'process.stopInstance'])
     expect(wrapper.find('.actions-group-menu').exists()).toBe(false)
     wrapper.unmount()

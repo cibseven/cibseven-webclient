@@ -188,7 +188,7 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
           'b-dropdown-item-button': BDropdownItemButton }
       }
     })
-    expect(wrapper.findAll('.actions-group-button').map(button => button.text())).toEqual(['process.suspendProcess'])
+    expect(wrapper.findAllComponents({ name: 'CellActionButton' }).map(button => button.text())).toEqual(['process.suspendProcess'])
     expect(wrapper.find('.actions-group-menu > button').text()).toBe('actionsGroup.actions')
     expect(wrapper.findAll('[role="menuitem"]').map(item => item.text()))
       .toEqual(['process.downloadBpmn', 'process.openModeler', 'process.showDeployment'])
