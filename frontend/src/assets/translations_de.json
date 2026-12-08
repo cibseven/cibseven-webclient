@@ -104,12 +104,21 @@
 		"start": "Starten",
 		"showProcess": "Prozess anzeigen",
 		"showInstance": "Instanz anzeigen",
-		"downloadBpmn": "BPMN file herunterladen",
-		"openModeler": "BPMN-Datei im Modeler öffnen",
+		"downloadBpmn": {
+			"title": "BPMN-Datei herunterladen",
+			"tooltip": "Die BPMN-Datei der Prozessdefinition herunterladen"
+		},
+		"openModeler": {
+			"title": "BPMN-Datei im Modeler öffnen",
+			"tooltip": "Die BPMN-Datei der Prozessdefinition im Modeler öffnen"
+		},
 		"openModelerDmn": "DMN-Datei im Modeler öffnen",
 		"showManagement": "Verwaltung",
 		"showHistory": "Historie",
-		"showDeployment": "Deployment ansehen",
+		"showDeployment": {
+			"title": "Deployment ansehen",
+			"tooltip": "Das Deployment der Prozessdefinition anzeigen"
+		},
 		"organizeDeployment": "Deployments organisieren",
 		"tasks": "Aufgaben",
 		"processCheck": "Prozess gestartet - Überprüfen Sie Ihre {tasks}",
@@ -185,8 +194,14 @@
 		"suspendInstance": "Prozessinstanz anhalten",
 		"stopInstance": "Prozessinstanz stoppen",
 		"deleteHistoryInstance": "Historische Prozessinstanz löschen",
-		"suspendProcess": "Prozessdefinition aussetzen",
-		"activateProcess": "Prozessdefinition aktivieren",
+		"suspendProcess": {
+			"title": "Aussetzen",
+			"tooltip": "Die Prozessdefinition und alle laufenden Instanzen aussetzen"
+		},
+		"activateProcess": {
+			"title": "Aktivieren",
+			"tooltip": "Die Prozessdefinition und alle ausgesetzten Instanzen aktivieren"
+		},
 		"activateInstance": "Prozessausführung aktivieren",
 		"copySuccess": "Ausgewählter Wert kopiert",
 		"refreshVersions": "Historische Versionen aktualisieren",

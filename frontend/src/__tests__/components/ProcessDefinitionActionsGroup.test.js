@@ -92,18 +92,22 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
     expect(keys(wrapper)).toEqual(['suspend', 'activate', 'downloadBpmn', 'openModeler', 'showDeployment'])
     // The state actions have a group of their own, so a divider separates them in the menu
     expect(actions(wrapper).map(action => action.group)).toEqual(['state', 'state', 'process', 'process', 'process'])
+    // Each has a short title for the button or menu item and a tooltip that says what it does
+    const texts = ['suspendProcess', 'activateProcess', 'downloadBpmn', 'openModeler', 'showDeployment']
+    expect(actions(wrapper).map(action => [action.title, action.tooltip]))
+      .toEqual(texts.map(text => ['process.' + text + '.title', 'process.' + text + '.tooltip']))
   })
 
   it.each([
     ['false', 'suspend', 'activate', 'process.suspendProcess', 'mdi-pause-circle-outline'],
     ['true', 'activate', 'suspend', 'process.activateProcess', 'mdi-play-circle-outline']
-  ])('with suspended=%s offers %s and hides %s, which asks for a confirmation first', (suspended, key, hidden, title, icon) => {
+  ])('with suspended=%s offers %s and hides %s, which asks for a confirmation first', (suspended, key, hidden, text, icon) => {
     const wrapper = createWrapper({ props: { process: { ...PROCESS, suspended } } })
     expect(isShown(find(wrapper, hidden))).toBe(false)
     const action = find(wrapper, key)
     expect(isShown(action)).toBe(true)
     expect(shownKeys(wrapper)[0]).toBe(key)
-    expect(action).toMatchObject({ key, title, icon })
+    expect(action).toMatchObject({ key, title: text + '.title', tooltip: text + '.tooltip', icon })
     action.action()
     expect(ConfirmDialog.methods.show).toHaveBeenCalledOnce()
     expect(ProcessService.suspendProcess).not.toHaveBeenCalled()
@@ -194,10 +198,10 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
           'b-dropdown-item-button': BDropdownItemButton }
       }
     })
-    expect(wrapper.findAllComponents({ name: 'CellActionButton' }).map(button => button.text())).toEqual(['process.suspendProcess'])
+    expect(wrapper.findAllComponents({ name: 'CellActionButton' }).map(button => button.text())).toEqual(['process.suspendProcess.title'])
     expect(wrapper.find('.actions-group-menu > button').text()).toBe('actionsGroup.actions')
     expect(wrapper.findAll('[role="menuitem"]').map(item => item.text()))
-      .toEqual(['process.downloadBpmn', 'process.openModeler', 'process.showDeployment'])
+      .toEqual(['process.downloadBpmn.title', 'process.openModeler.title', 'process.showDeployment.title'])
     wrapper.unmount()
   })
 })

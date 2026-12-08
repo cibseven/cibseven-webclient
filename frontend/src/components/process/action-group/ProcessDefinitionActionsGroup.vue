@@ -73,7 +73,8 @@ export default {
       return [
 
         { key: 'suspend',
-          title: this.$t('process.suspendProcess'),
+          title: this.$t('process.suspendProcess.title'),
+          tooltip: this.$t('process.suspendProcess.tooltip'),
           icon: 'mdi-pause-circle-outline',
           group: 'state',
           isVisible: () => this.process.suspended === 'false',
@@ -81,7 +82,8 @@ export default {
         },
 
         { key: 'activate',
-          title: this.$t('process.activateProcess'),
+          title: this.$t('process.activateProcess.title'),
+          tooltip: this.$t('process.activateProcess.tooltip'),
           icon: 'mdi-play-circle-outline',
           group: 'state',
           isVisible: () => this.process.suspended !== 'false',
@@ -89,14 +91,16 @@ export default {
         },
 
         { key: 'downloadBpmn',
-          title: this.$t('process.downloadBpmn'),
+          title: this.$t('process.downloadBpmn.title'),
+          tooltip: this.$t('process.downloadBpmn.tooltip'),
           icon: 'mdi-download',
           group: 'process',
           action: () => this.downloadBpmn(),
         },
 
         { key: 'openModeler',
-          title: this.$t('process.openModeler'),
+          title: this.$t('process.openModeler.title'),
+          tooltip: this.$t('process.openModeler.tooltip'),
           icon: 'mdi-pencil-outline',
           group: 'process',
           isVisible: () => !!this.permissionsModeler,
@@ -104,7 +108,8 @@ export default {
         },
 
         { key: 'showDeployment',
-          title: this.$t('process.showDeployment'),
+          title: this.$t('process.showDeployment.title'),
+          tooltip: this.$t('process.showDeployment.tooltip'),
           icon: 'mdi-file-eye-outline',
           group: 'process',
           action: { path: '/seven/auth/deployments/' + this.process.deploymentId },

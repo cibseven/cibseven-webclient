@@ -104,12 +104,21 @@
 		"start": "Почати",
 		"showProcess": "Показати процес",
 		"showInstance": "Показати екземпляр",
-		"downloadBpmn": "Завантажити файл BPMN",
-		"openModeler": "Відкрити BPMN файл у Modeler",
+		"downloadBpmn": {
+			"title": "Завантажити файл BPMN",
+			"tooltip": "Завантажити файл BPMN визначення процесу"
+		},
+		"openModeler": {
+			"title": "Відкрити BPMN файл у Modeler",
+			"tooltip": "Відкрити BPMN файл визначення процесу у Modeler"
+		},
 		"openModelerDmn": "Відкрити DMN файл у Modeler",
 		"showManagement": "Керування процесами",
 		"showHistory": "Історія змін",
-		"showDeployment": "Переглянути розгортання процесу",
+		"showDeployment": {
+			"title": "Переглянути розгортання процесу",
+			"tooltip": "Переглянути розгортання визначення процесу"
+		},
 		"organizeDeployment": "Організувати розгортання",
 		"tasks": "Задачі",
 		"processCheck": "Процес запущено – Перевірте Ваші {tasks}",
@@ -185,8 +194,14 @@
 		"suspendInstance": "Призупинити екземпляр процесу",
 		"stopInstance": "Зупинити екземпляр процесу",
 		"deleteHistoryInstance": "Видалити історичний екземпляр процесу",
-		"suspendProcess": "Призупинити визначення процесу",
-		"activateProcess": "Активувати визначення процесу",
+		"suspendProcess": {
+			"title": "Призупинити",
+			"tooltip": "Призупинити визначення процесу та всі активні екземпляри"
+		},
+		"activateProcess": {
+			"title": "Активувати",
+			"tooltip": "Активувати визначення процесу та всі його призупинені екземпляри"
+		},
 		"activateInstance": "Активувати екземпляр процесу",
 		"copySuccess": "Значення скопійовано",
 		"refreshVersions": "Оновити історію версій",

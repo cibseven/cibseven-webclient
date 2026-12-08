@@ -104,12 +104,21 @@
 		"start": "Iniciar",
 		"showProcess": "Mostrar proceso",
 		"showInstance": "Mostrar instancia",
-		"downloadBpmn": "Descargar fichero BPMN",
-		"openModeler": "Abrir fichero BPMN en el Modeler",
+		"downloadBpmn": {
+			"title": "Descargar fichero BPMN",
+			"tooltip": "Descargar el fichero BPMN de la definición del proceso"
+		},
+		"openModeler": {
+			"title": "Abrir fichero BPMN en el Modeler",
+			"tooltip": "Abrir el fichero BPMN de la definición del proceso en el Modeler"
+		},
 		"openModelerDmn": "Abrir fichero DMN en el Modeler",
 		"showManagement": "Gestión del proceso",
 		"showHistory": "Historial",
-		"showDeployment": "Ver despliegue",
+		"showDeployment": {
+			"title": "Ver despliegue",
+			"tooltip": "Ver el despliegue de la definición del proceso"
+		},
 		"organizeDeployment": "Organizar despliegues",
 		"tasks": "tareas",
 		"processCheck": "Proceso iniciado - Compruebe sus {tasks}",
@@ -185,8 +194,14 @@
 		"suspendInstance": "Detener la instancia del proceso",
 		"stopInstance": "Detener instancia del proceso",
 		"deleteHistoryInstance": "Eliminar instancia del histórico",
-		"suspendProcess": "Detener el proceso",
-		"activateProcess": "Activar el proceso",
+		"suspendProcess": {
+			"title": "Detener",
+			"tooltip": "Detener la definición del proceso y todas las instancias en ejecución"
+		},
+		"activateProcess": {
+			"title": "Activar",
+			"tooltip": "Activar la definición del proceso y todas sus instancias suspendidas"
+		},
 		"activateInstance": "Activar la instancia del proceso",
 		"copySuccess": "Valor seleccionado copiado",
 		"refreshVersions": "Actualizar el historial de versions",

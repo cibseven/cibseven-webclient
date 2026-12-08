@@ -104,12 +104,21 @@
 		"start": "Start",
 		"showProcess": "View process",
 		"showInstance": "View instance",
-		"downloadBpmn": "Download BPMN file",
-		"openModeler": "Open BPMN file in Modeler",
+		"downloadBpmn": {
+			"title": "Download BPMN file",
+			"tooltip": "Download the BPMN file of the process definition"
+		},
+		"openModeler": {
+			"title": "Open BPMN file in Modeler",
+			"tooltip": "Open the BPMN file of the process definition in the Modeler"
+		},
 		"openModelerDmn": "Open DMN file in Modeler",
 		"showManagement": "Management",
 		"showHistory": "History",
-		"showDeployment": "See deployment",
+		"showDeployment": {
+			"title": "See deployment",
+			"tooltip": "View the deployment of the process definition"
+		},
 		"organizeDeployment": "Organize deployments",
 		"tasks": "tasks",
 		"processCheck": "Process started - Check your {tasks}",
@@ -185,8 +194,14 @@
 		"suspendInstance": "Suspend process instance",
 		"stopInstance": "Stop process instance",
 		"deleteHistoryInstance": "Delete history process instance",
-		"suspendProcess": "Suspend process definition",
-		"activateProcess": "Activate process definition",
+		"suspendProcess": {
+			"title": "Suspend",
+			"tooltip": "Suspend the process definition and all running instances"
+		},
+		"activateProcess": {
+			"title": "Activate",
+			"tooltip": "Activate the process definition and all its suspended instances"
+		},
 		"activateInstance": "Activate process instance",
 		"copySuccess": "Selected value copied",
 		"refreshVersions": "Refresh history versions",

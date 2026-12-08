@@ -135,8 +135,20 @@ describe('ActionsGroup.vue', () => {
       expect(button.classes()).toContain('btn-light')
       expect(button.classes()).not.toContain('btn-link')
       expect(button.attributes('aria-label')).toBeUndefined()
-      expect(button.attributes('title')).toBe('Download')
+      // the text already shows the title, so there is no tooltip without one of its own
+      expect(button.attributes('title')).toBeUndefined()
       expect(button.find('.mdi').classes()).toContain('me-1')
+    })
+
+    it('show the own tooltip of a button with text, and the title of an icon-only button without one', () => {
+      createWrapper({ actions: [
+        { title: 'Download', tooltip: 'Download the file', icon: 'mdi-download', action: vi.fn() },
+        { title: 'Open', icon: 'mdi-eye', action: vi.fn() }
+      ], inlineText: true, pinnedButtons: 2 })
+      expect(inlineButtons(wrapper)[0].attributes('title')).toBe('Download the file')
+
+      createWrapper({ actions: [{ title: 'Open', icon: 'mdi-eye', action: vi.fn() }] })
+      expect(inlineButtons(wrapper)[0].attributes('title')).toBe('Open')
     })
 
     // The mdi base class would replace the font of another icon font (e.g. EE's 'icon-migration')
@@ -194,7 +206,9 @@ describe('ActionsGroup.vue', () => {
       createWrapper({ actions: [{ title: 'Edit', icon: 'mdi-pencil', action: () => {} }, { title: 'Open', icon: 'mdi-eye', action: () => {} }], inlineText: true, pinnedButtons: 2 })
       const buttons = wrapper.findAllComponents({ name: 'CellActionButton' })
       expect(buttons.map(button => button.props('variant'))).toEqual(['light', 'light'])
-      expect(buttons[0].props()).toMatchObject({ title: 'Edit', icon: 'mdi-pencil', disabled: false })
+      expect(buttons[0].props()).toMatchObject({ icon: 'mdi-pencil', disabled: false })
+      expect(buttons[0].props('title')).toBeUndefined()
+      expect(buttons[0].text()).toBe('Edit')
     })
 
     it('closes an open menu on a click on an inline action', async () => {
@@ -341,7 +355,14 @@ describe('ActionsGroup.vue', () => {
       const items = menu.find('[role="group"]').findAll(':scope > li')
       expect(items.map(li => li.attributes('role'))).toEqual(['none', 'none'])
       expect(menuItems(wrapper)[0].attributes('title')).toBeUndefined()
-      expect(items[0].attributes('title')).toBe('Action 1')
+      // a menu item shows its title, so it has no tooltip without one of its own
+      expect(items.map(li => li.attributes('title'))).toEqual([undefined, undefined])
+    })
+
+    it('shows the own tooltip of a menu item as its title', () => {
+      createWrapper({ actions: [...actionsOf(1), { title: 'Link', tooltip: 'Open example.org', action: 'https://example.org/' }] })
+      const items = wrapper.find('.dropdown-menu [role="group"]').findAll(':scope > li')
+      expect(items.map(li => li.attributes('title'))).toEqual([undefined, 'Open example.org'])
     })
 
     // A section starts where the group changes, so a group that comes back gets a new one
@@ -463,6 +484,7 @@ describe('ActionsGroup.vue', () => {
     it('shows a disabled menu item that stays focusable and does nothing when clicked', async () => {
       const actions = actionsOf(3)
       actions[1].isEnabled = false
+      actions[1].tooltip = 'Not available'
       createWrapper({ actions })
       await toggle(wrapper).trigger('click')
       await nextTick()
@@ -471,7 +493,7 @@ describe('ActionsGroup.vue', () => {
       expect(item.classes()).toEqual(expect.arrayContaining(['dropdown-item', 'disabled']))
       expect(item.attributes('aria-disabled')).toBe('true')
       expect(item.attributes('disabled')).toBeUndefined()
-      expect(item.attributes('title')).toBe('Action 2')
+      expect(item.attributes('title')).toBe('Not available')
       expect(item.text()).toBe('Action 2')
       await item.trigger('click')
       expect(actions[1].action).not.toHaveBeenCalled()

@@ -104,12 +104,21 @@
 		"start": "Начать",
 		"showProcess": "Показать процесс",
 		"showInstance": "Показать экземпляр",
-		"downloadBpmn": "Скачать файл BPMN",
-		"openModeler": "Открыть BPMN файл в Modeler",
+		"downloadBpmn": {
+			"title": "Скачать файл BPMN",
+			"tooltip": "Скачать файл BPMN определения процесса"
+		},
+		"openModeler": {
+			"title": "Открыть BPMN файл в Modeler",
+			"tooltip": "Открыть BPMN файл определения процесса в Modeler"
+		},
 		"openModelerDmn": "Открыть DMN файл в Modeler",
 		"showManagement": "Управление процессами",
 		"showHistory": "История изменений",
-		"showDeployment": "Просмотреть развёртывание процесса",
+		"showDeployment": {
+			"title": "Просмотреть развёртывание процесса",
+			"tooltip": "Просмотреть развёртывание определения процесса"
+		},
 		"organizeDeployment": "Oрганизовать развертывания",
 		"tasks": "Задачи",
 		"processCheck": "Процесс начат – Проверьте Ваши {tasks}",
@@ -185,8 +194,14 @@
 		"suspendInstance": "Приостановить экземпляр процесса",
 		"stopInstance": "Остановить экземпляр процесса",
 		"deleteHistoryInstance": "Удалить исторический экземпляр процесса",
-		"suspendProcess": "Приостановить определение процесса",
-		"activateProcess": "Активировать определение процесса",
+		"suspendProcess": {
+			"title": "Приостановить",
+			"tooltip": "Приостановить определение процесса и все запущенные экземпляры"
+		},
+		"activateProcess": {
+			"title": "Активировать",
+			"tooltip": "Активировать определение процесса и все его приостановленные экземпляры"
+		},
 		"activateInstance": "Активировать экземпляр процесса",
 		"copySuccess": "Выбранное значение скопировано",
 		"refreshVersions": "Обновить версии истории",
