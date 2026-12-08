@@ -92,11 +92,11 @@
         </template>
 
         <template v-slot:cell(value)="row">
-          <div v-if="row.item.key === 'processVariables'">
-            <div v-for="(item, index) of row.item.value" class="row g-0" :key="index">
-              <div :title="item.name" class="col-5 p-0 text-truncate">{{ item.name }}</div>
-              <div class="col-2 text-center">{{ $t(item.label) }}</div>
-              <div :title="item.value" class="col-5 p-0 text-truncate text-end">{{ item.value }}</div>
+          <div v-if="row.item.key === 'processVariables'" class="w-100 overflow-hidden">
+            <div v-for="(item, index) of row.item.value" class="d-flex gap-1" :key="index">
+              <span :title="item.name" class="text-truncate flex-shrink-0" style="max-width: 50%">{{ item.name }}</span>
+              <span class="flex-shrink-0">{{ getOperatorLabel(item.operator) }}</span>
+              <span :title="item.value" class="text-truncate">{{ item.value }}</span>
             </div>
           </div>
           <span v-else> {{ formatCriteria(row.item.value) }} </span>
@@ -261,6 +261,11 @@ export default {
   },
   methods: { // TODO: Refactor, many methods and unnecessary structur,,
     dateExamples,
+    // Saved process variable criteria only keep name, operator and value, so the label comes from the operator
+    getOperatorLabel: function(operator) {
+      const variableOperator = this.variableOperators.find(op => op.value === operator)
+      return variableOperator ? this.$t(variableOperator.label) : operator ?? ''
+    },
     selectFilter: function(value) {
       const selectedFilter = this.$store.state.filter.list.find(filter => {
         return filter.id === value
