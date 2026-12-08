@@ -105,6 +105,10 @@ describe('ProcessInstanceActionsGroup.vue', () => {
     const wrapper = createWrapper()
     expect(keys(wrapper)).toEqual(['showInstance', 'suspendInstance', 'activateInstance', 'stopInstance', 'deleteHistoryInstance'])
     expect(actions(wrapper).map(action => action.group)).toEqual(['view', 'instance', 'instance', 'instance', 'instance'])
+    // The instance actions have a short title for the button or menu item and a tooltip that says what they do
+    const texts = ['suspendInstance', 'activateInstance', 'stopInstance', 'deleteHistoryInstance']
+    expect(actions(wrapper).slice(1).map(action => [action.title, action.tooltip]))
+      .toEqual(texts.map(text => ['process.' + text + '.title', 'process.' + text + '.tooltip']))
   })
 
   // Every action is in the list whatever the state, so an extension finds each by its key; a boolean
@@ -235,7 +239,7 @@ describe('ProcessInstanceActionsGroup.vue', () => {
       }
     })
     expect(wrapper.findAllComponents({ name: 'CellActionButton' }).map(button => button.text()))
-      .toEqual(['process.suspendInstance', 'process.stopInstance'])
+      .toEqual(['process.suspendInstance.title', 'process.stopInstance.title'])
     expect(wrapper.find('.actions-group-menu').exists()).toBe(false)
     wrapper.unmount()
   })

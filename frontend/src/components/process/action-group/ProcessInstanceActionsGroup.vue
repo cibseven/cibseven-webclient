@@ -113,7 +113,8 @@ export default {
         },
 
         { key: 'suspendInstance',
-          title: this.$t('process.suspendInstance'),
+          title: this.$t('process.suspendInstance.title'),
+          tooltip: this.$t('process.suspendInstance.tooltip'),
           icon: 'mdi-pause-circle-outline',
           group: 'instance',
           isVisible: this.state === 'ACTIVE' && this.canSuspendProcessInstance(this.instance.id, this.process.key),
@@ -122,7 +123,8 @@ export default {
         },
 
         { key: 'activateInstance',
-          title: this.$t('process.activateInstance'),
+          title: this.$t('process.activateInstance.title'),
+          tooltip: this.$t('process.activateInstance.tooltip'),
           icon: 'mdi-play-circle-outline',
           group: 'instance',
           isVisible: this.state === 'SUSPENDED' && this.canSuspendProcessInstance(this.instance.id, this.process.key),
@@ -131,7 +133,8 @@ export default {
         },
 
         { key: 'stopInstance',
-          title: this.$t('process.stopInstance'),
+          title: this.$t('process.stopInstance.title'),
+          tooltip: this.$t('process.stopInstance.tooltip'),
           icon: 'mdi-stop-circle-outline',
           group: 'instance',
           isVisible: this.isRunning && this.canDeleteRuntimeProcessInstance(this.instance.id, this.process.key),
@@ -139,7 +142,8 @@ export default {
         },
 
         { key: 'deleteHistoryInstance',
-          title: this.$t('process.deleteHistoryInstance'),
+          title: this.$t('process.deleteHistoryInstance.title'),
+          tooltip: this.$t('process.deleteHistoryInstance.tooltip'),
           icon: 'mdi-delete-outline',
           group: 'instance',
           isVisible: ENDED_STATES.includes(this.state) && this.canDeleteHistoryProcessInstance(this.process),

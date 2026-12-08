@@ -191,9 +191,18 @@
 		"runningInstances": "Instances",		
 		"instances": "Instances",
 		"statistics": "Statistics",
-		"suspendInstance": "Suspend process instance",
-		"stopInstance": "Stop process instance",
-		"deleteHistoryInstance": "Delete history process instance",
+		"suspendInstance": {
+			"title": "Suspend",
+			"tooltip": "Suspend the process instance until it is activated again"
+		},
+		"stopInstance": {
+			"title": "Stop",
+			"tooltip": "Stop the running process instance; its history is kept"
+		},
+		"deleteHistoryInstance": {
+			"title": "Delete",
+			"tooltip": "Delete the history of the ended process instance"
+		},
 		"suspendProcess": {
 			"title": "Suspend",
 			"tooltip": "Suspend the process definition and all running instances"
@@ -202,7 +211,10 @@
 			"title": "Activate",
 			"tooltip": "Activate the process definition and all its suspended instances"
 		},
-		"activateInstance": "Activate process instance",
+		"activateInstance": {
+			"title": "Activate",
+			"tooltip": "Activate the suspended process instance, so that it continues"
+		},
 		"copySuccess": "Selected value copied",
 		"refreshVersions": "Refresh history versions",
 		"loadAllStatistics": "Load all instance statistics",

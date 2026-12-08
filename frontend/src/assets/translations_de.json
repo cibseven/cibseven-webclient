@@ -191,9 +191,18 @@
 		"runningInstances": "Instanzen",
 		"instances": "Instanzen",
 		"statistics": "Statistik",
-		"suspendInstance": "Prozessinstanz anhalten",
-		"stopInstance": "Prozessinstanz stoppen",
-		"deleteHistoryInstance": "Historische Prozessinstanz löschen",
+		"suspendInstance": {
+			"title": "Anhalten",
+			"tooltip": "Die Prozessinstanz anhalten, bis sie wieder aktiviert wird"
+		},
+		"stopInstance": {
+			"title": "Stoppen",
+			"tooltip": "Die laufende Prozessinstanz stoppen; ihre Historie bleibt erhalten"
+		},
+		"deleteHistoryInstance": {
+			"title": "Löschen",
+			"tooltip": "Die Historie der beendeten Prozessinstanz löschen"
+		},
 		"suspendProcess": {
 			"title": "Aussetzen",
 			"tooltip": "Die Prozessdefinition und alle laufenden Instanzen aussetzen"
@@ -202,7 +211,10 @@
 			"title": "Aktivieren",
 			"tooltip": "Die Prozessdefinition und alle ausgesetzten Instanzen aktivieren"
 		},
-		"activateInstance": "Prozessausführung aktivieren",
+		"activateInstance": {
+			"title": "Aktivieren",
+			"tooltip": "Die angehaltene Prozessinstanz aktivieren, damit sie weiterläuft"
+		},
 		"copySuccess": "Ausgewählter Wert kopiert",
 		"refreshVersions": "Historische Versionen aktualisieren",
 		"loadAllStatistics": "Alle Instanzstatistiken laden",

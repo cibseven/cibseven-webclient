@@ -191,9 +191,18 @@
 		"runningInstances": "Instancias",
 		"instances": "Instancias",
 		"statistics": "Estadísticas",		
-		"suspendInstance": "Detener la instancia del proceso",
-		"stopInstance": "Detener instancia del proceso",
-		"deleteHistoryInstance": "Eliminar instancia del histórico",
+		"suspendInstance": {
+			"title": "Suspender",
+			"tooltip": "Suspender la instancia del proceso hasta que se active de nuevo"
+		},
+		"stopInstance": {
+			"title": "Detener",
+			"tooltip": "Detener la instancia del proceso en ejecución; su historial se conserva"
+		},
+		"deleteHistoryInstance": {
+			"title": "Eliminar",
+			"tooltip": "Eliminar el historial de la instancia finalizada del proceso"
+		},
 		"suspendProcess": {
 			"title": "Detener",
 			"tooltip": "Detener la definición del proceso y todas las instancias en ejecución"
@@ -202,7 +211,10 @@
 			"title": "Activar",
 			"tooltip": "Activar la definición del proceso y todas sus instancias suspendidas"
 		},
-		"activateInstance": "Activar la instancia del proceso",
+		"activateInstance": {
+			"title": "Activar",
+			"tooltip": "Activar la instancia suspendida del proceso para que continúe"
+		},
 		"copySuccess": "Valor seleccionado copiado",
 		"refreshVersions": "Actualizar el historial de versions",
 		"loadAllStatistics": "Cargar todas las estadísticas de instancias",
