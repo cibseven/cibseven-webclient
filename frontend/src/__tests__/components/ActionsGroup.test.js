@@ -18,10 +18,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { BButton, BDropdownItem, BDropdownItemButton } from '@cib/common-frontend'
+import { BDropdownItem, BDropdownItemButton } from '@cib/common-frontend'
 import ActionsGroup from '@/components/common-components/ActionsGroup.vue'
 
-// Mounted with the real b-button and dropdown items from @cib/common-frontend, because the
+// Mounted with the real dropdown items from @cib/common-frontend, because the
 // markup under test is partly theirs (roles); the dropdown itself is ActionsGroup's own.
 
 function createTestRouter() {
@@ -49,7 +49,6 @@ function createWrapper(props = {}, router = createTestRouter()) {
       plugins: [router],
       mocks: { $t: (key) => key },
       stubs: {
-        'b-button': BButton,
         'b-dropdown-item': BDropdownItem,
         'b-dropdown-item-button': BDropdownItemButton
       }
