@@ -148,13 +148,13 @@ export default {
         '&token=' + this.$root.user.authToken
     },
     // Suspends or activates the definition together with its instances
-    setSuspended(suspended) {
+    async setSuspended(suspended) {
+      // Read before the call: the prop may change while it runs
       const process = this.process
-      return ProcessService.suspendProcess(process.id, suspended, true).then(() => {
-        this.$store.dispatch('setSuspended', { process, suspended: String(suspended) })
-        this.$refs.success.show()
-        this.$emit('state-changed', suspended)
-      })
+      await ProcessService.suspendProcess(process.id, suspended, true)
+      this.$store.dispatch('setSuspended', { process, suspended: String(suspended) })
+      this.$refs.success.show()
+      this.$emit('state-changed', suspended)
     }
   }
 }

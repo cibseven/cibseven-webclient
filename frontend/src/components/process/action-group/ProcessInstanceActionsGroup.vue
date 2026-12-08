@@ -184,30 +184,28 @@ export default {
         okTitle: okTitle ? this.$t(okTitle) : undefined
       })
     },
-    setSuspended(suspended) {
-      return ProcessService.suspendInstance(this.instance.id, suspended).then(() => {
-        this.$refs.success.show()
-        this.$emit('state-changed', suspended ? 'SUSPENDED' : 'ACTIVE')
-      })
+    async setSuspended(suspended) {
+      await ProcessService.suspendInstance(this.instance.id, suspended)
+      this.$refs.success.show()
+      this.$emit('state-changed', suspended ? 'SUSPENDED' : 'ACTIVE')
     },
-    stopInstance() {
-      return ProcessService.stopInstance(this.instance.id).then(() => {
-        this.$refs.success.show()
-        this.$emit('instance-stopped')
-      })
+    async stopInstance() {
+      await ProcessService.stopInstance(this.instance.id)
+      this.$refs.success.show()
+      this.$emit('instance-stopped')
     },
-    deleteHistory() {
+    async deleteHistory() {
+      // Read before the call: the props may change while it runs
       const process = this.process
       const instanceId = this.instance.id
-      return HistoryService.deleteProcessInstanceFromHistory(this.instance.id).then(() => {
-        this.$emit('instance-deleted')
-        // The instance is gone, so its page cannot stay open: the instances of its definition are
-        // opened. A list of instances stays, and loads them again.
-        if (this.$route.params.instanceId !== instanceId) return
-        this.$router.push({
-          path: `/seven/auth/process/${process.key}/${process.version}`,
-          query: { ...(process.tenantId ? { tenantId: process.tenantId } : {}), tab: 'instances' }
-        })
+      await HistoryService.deleteProcessInstanceFromHistory(instanceId)
+      this.$emit('instance-deleted')
+      // The instance is gone, so its page cannot stay open: the instances of its definition are
+      // opened. A list of instances stays, and loads them again.
+      if (this.$route.params.instanceId !== instanceId) return
+      this.$router.push({
+        path: `/seven/auth/process/${process.key}/${process.version}`,
+        query: { ...(process.tenantId ? { tenantId: process.tenantId } : {}), tab: 'instances' }
       })
     }
   }
