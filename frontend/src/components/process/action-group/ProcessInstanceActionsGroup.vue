@@ -33,7 +33,7 @@ import { permissionsMixin } from '@/permissions.js'
 import { ProcessService, HistoryService } from '@/services.js'
 import { getDeepLinkEntries, resolveDeepLinkLabel, buildDeepLinkUrl, processInstanceDeepLinkParams } from '@/utils/deepLinks.js'
 
-const ENDED_STATES = ['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINATED']
+const ENDED_STATES = new Set(['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINATED'])
 
 /**
  * The actions of a process instance (CIB7-2120): suspend or activate and stop a running
@@ -146,7 +146,7 @@ export default {
           tooltip: this.$t('process.deleteHistoryInstance.tooltip'),
           icon: 'mdi-delete-outline',
           group: 'instance',
-          isVisible: ENDED_STATES.includes(this.state) && this.canDeleteHistoryProcessInstance(this.process),
+          isVisible: ENDED_STATES.has(this.state) && this.canDeleteHistoryProcessInstance(this.process),
           action: () => this.confirm(this.deleteHistory, 'process-instance.confirm.deleteHistoryInstance', 'confirm.delete')
         },
 
