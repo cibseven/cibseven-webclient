@@ -66,6 +66,13 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 
 	// from org.camunda.bpm.engine.variable.Variables SerializationDataFormats
 	private static final String SERIALIZATION_DATA_FORMAT_JSON = "application/json";
+	private static final String SERIALIZATION_DATA_FORMAT = "serializationDataFormat";
+	private static final String DESERIALIZE_VALUES = "deserializeValues";
+	private static final String DESERIALIZE_VALUE = "deserializeValue";
+	private static final String TYPE_JSON = "Json";
+	private static final String TYPE_OBJECT = "Object";
+	private static final String VARIABLE_INSTANCE_PATH = "/variable-instance";
+	private static final String HISTORY_VARIABLE_INSTANCE_PATH = "/history/variable-instance";
 
 	@Override
 	public void modifyVariableByExecutionId(String executionId, Map<String, Object> data, CIBUser user) throws SystemException {
@@ -105,44 +112,27 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	@Override
 	public Collection<Variable> fetchProcessInstanceVariables(String processInstanceId, Map<String, Object> data, CIBUser user) throws SystemException {
 
-		UriComponentsBuilder uriBuilder = UriComponentsBuilder
-			.fromUriString(getEngineRestUrl(user))
-			.path("/variable-instance");
-
-		if (data != null) {
-			data.forEach((key, value) -> {
-				if (value != null) {
-					uriBuilder.queryParam(key, value);
-				}
-			});
+		if (!isDeserializeValues(data)) {
+			return new ArrayList<>(fetchSerializedVariables(VARIABLE_INSTANCE_PATH, processInstanceId, data, user));
 		}
-		uriBuilder.queryParam("processInstanceIdIn", processInstanceId);
 
-		final boolean deserializeValues = data != null
-			&& data.containsKey("deserializeValues")
-			&& (Boolean) data.get("deserializeValues");
+		UriComponentsBuilder uriBuilder = variablesQuery(VARIABLE_INSTANCE_PATH, processInstanceId, data, user);
 
-		uriBuilder.replaceQueryParam("deserializeValues", "true");
-		String urlDeserialized = uriBuilder.build().toUriString();
-		Collection<Variable> variablesDeserialized = Arrays.asList(((ResponseEntity<VariableHistory[]>) doGet(urlDeserialized, VariableHistory[].class, user, false)).getBody());
-		if (variablesDeserialized == null) {
+		uriBuilder.replaceQueryParam(DESERIALIZE_VALUES, "true");
+		VariableHistory[] deserializedResponse = doGet(uriBuilder.build().toUriString(), VariableHistory[].class, user, false).getBody();
+		if (deserializedResponse == null) {
+			return Collections.emptyList();
+		}
+		Collection<Variable> variablesDeserialized = Arrays.asList(deserializedResponse);
+
+		uriBuilder.replaceQueryParam(DESERIALIZE_VALUES, "false");
+		VariableHistory[] serializedResponse = doGet(uriBuilder.build().toUriString(), VariableHistory[].class, user, false).getBody();
+		if (serializedResponse == null) {
 			return Collections.emptyList();
 		}
 
-		uriBuilder.replaceQueryParam("deserializeValues", "false");
-		String urlSerialized = uriBuilder.build().toUriString();
-		Collection<Variable> variablesSerialized = Arrays.asList(((ResponseEntity<VariableHistory[]>) doGet(urlSerialized, VariableHistory[].class, user, false)).getBody());
-		if (variablesSerialized == null) {
-			return Collections.emptyList();
-		}
-
-		mergeVariablesValuesRuntime(
-			variablesDeserialized,
-			variablesSerialized,
-			deserializeValues);
-
-		Collection<Variable> variables = (deserializeValues) ? variablesDeserialized : variablesSerialized;
-		return variables;
+		mergeVariablesValuesRuntime(variablesDeserialized, Arrays.asList(serializedResponse), true);
+		return variablesDeserialized;
 	}
 
 	@Override
@@ -160,10 +150,91 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 	@Override
 	public Collection<VariableHistory> fetchProcessInstanceVariablesHistory(String processInstanceId, Map<String, Object> data, CIBUser user) throws SystemException {
 
-		UriComponentsBuilder uriBuilder = UriComponentsBuilder
-			.fromUriString(getEngineRestUrl(user))
-			.path("/history/variable-instance");
+		if (!isDeserializeValues(data)) {
+			return fetchSerializedVariables(HISTORY_VARIABLE_INSTANCE_PATH, processInstanceId, data, user);
+		}
 
+		UriComponentsBuilder uriBuilder = variablesQuery(HISTORY_VARIABLE_INSTANCE_PATH, processInstanceId, data, user);
+
+		uriBuilder.replaceQueryParam(DESERIALIZE_VALUES, "true");
+		VariableHistory[] deserializedResponse = doGet(uriBuilder.build().toUriString(), VariableHistory[].class, user, false).getBody();
+		if (deserializedResponse == null) {
+			return Collections.emptyList();
+		}
+		Collection<VariableHistory> variablesDeserialized = Arrays.asList(deserializedResponse);
+
+		uriBuilder.replaceQueryParam(DESERIALIZE_VALUES, "false");
+		VariableHistory[] serializedResponse = doGet(uriBuilder.build().toUriString(), VariableHistory[].class, user, false).getBody();
+		if (serializedResponse == null) {
+			return Collections.emptyList();
+		}
+
+		mergeVariablesValuesHistory(variablesDeserialized, Arrays.asList(serializedResponse), true);
+		return variablesDeserialized;
+	}
+
+	/**
+	 * Lists the variables of an instance with a single engine call. The listing only needs the serialized
+	 * value; asking the engine twice and returning value, valueSerialized and valueDeserialized multiplied
+	 * the size of large variables several times over.
+	 */
+	private List<VariableHistory> fetchSerializedVariables(String path, String processInstanceId,
+			Map<String, Object> data, CIBUser user) {
+		UriComponentsBuilder uriBuilder = variablesQuery(path, processInstanceId, data, user);
+		uriBuilder.replaceQueryParam(DESERIALIZE_VALUES, "false");
+		VariableHistory[] response = doGet(uriBuilder.build().toUriString(), VariableHistory[].class, user, false).getBody();
+		if (response == null) {
+			return Collections.emptyList();
+		}
+		List<VariableHistory> variables = Arrays.asList(response);
+
+		List<VariableHistory> javaSerialized = new ArrayList<>();
+		for (VariableHistory variable : variables) {
+			if (TYPE_JSON.equals(variable.getType())) {
+				// the cockpit shows Json variables from valueSerialized
+				variable.setValueSerialized(variable.getValue());
+			} else if (isJavaSerializedObject(variable)) {
+				javaSerialized.add(variable);
+			}
+		}
+		for (VariableHistory variable : javaSerialized) {
+			addDeserializedValue(path, variable, user);
+		}
+		return variables;
+	}
+
+	/**
+	 * Java-serialized objects are only readable once the engine deserializes them. Asked one by one: the
+	 * runtime query has no variableNameIn, and these objects are rarely more than a few per instance.
+	 */
+	private void addDeserializedValue(String path, VariableHistory variable, CIBUser user) {
+		String url = UriComponentsBuilder.fromUriString(getEngineRestUrl(user)).path(path).pathSegment(variable.getId())
+				.queryParam(DESERIALIZE_VALUE, "true").build().toUriString();
+		try {
+			VariableHistory deserialized = doGet(url, VariableHistory.class, user, false).getBody();
+			if (deserialized != null) {
+				variable.setValueDeserialized(deserialized.getValue());
+			}
+		} catch (RuntimeException e) {
+			// the listing still works with the serialized value when the engine cannot load the class
+			log.warn("Could not deserialize object variable {} ({}): {}", variable.getName(), variable.getId(), e.getMessage());
+		}
+	}
+
+	private static boolean isJavaSerializedObject(Variable variable) {
+		if (!TYPE_OBJECT.equals(variable.getType()) || variable.getValueInfo() == null) {
+			return false;
+		}
+		Object format = variable.getValueInfo().get(SERIALIZATION_DATA_FORMAT);
+		return format != null && !SERIALIZATION_DATA_FORMAT_JSON.equals(format);
+	}
+
+	private static boolean isDeserializeValues(Map<String, Object> data) {
+		return data != null && Boolean.TRUE.equals(data.get(DESERIALIZE_VALUES));
+	}
+
+	private UriComponentsBuilder variablesQuery(String path, String processInstanceId, Map<String, Object> data, CIBUser user) {
+		UriComponentsBuilder uriBuilder = UriComponentsBuilder.fromUriString(getEngineRestUrl(user)).path(path);
 		if (data != null) {
 			data.forEach((key, value) -> {
 				if (value != null) {
@@ -172,43 +243,7 @@ public class VariableProvider extends SevenProviderBase implements IVariableProv
 			});
 		}
 		uriBuilder.queryParam("processInstanceIdIn", processInstanceId);
-
-		final boolean deserializeValues = data != null
-			&& data.containsKey("deserializeValues")
-			&& (Boolean) data.get("deserializeValues");
-
-		uriBuilder.replaceQueryParam("deserializeValues", "true");
-		String urlDeserialized = uriBuilder.build().toUriString();
-		Collection<VariableHistory> variablesDeserialized = Arrays.asList(((ResponseEntity<VariableHistory[]>) doGet(urlDeserialized, VariableHistory[].class, user, false)).getBody());
-		if (variablesDeserialized == null) {
-			return Collections.emptyList();
-		}
-
-		uriBuilder.replaceQueryParam("deserializeValues", "false");
-		String urlSerialized = uriBuilder.build().toUriString();
-		Collection<VariableHistory> variablesSerialized = Arrays.asList(((ResponseEntity<VariableHistory[]>) doGet(urlSerialized, VariableHistory[].class, user, false)).getBody());
-		if (variablesSerialized == null) {
-			return Collections.emptyList();
-		}
-
-		// Get list of variables and merge them
-		final ArrayList<VariableHistory> variablesDeserializedTyped = new ArrayList<>();
-		if (variablesDeserialized.size() > 0) {
-			variablesDeserializedTyped.addAll(variablesDeserialized);
-		}
-
-		final ArrayList<VariableHistory> variablesSerializedTyped = new ArrayList<>();
-		if (variablesSerialized.size() > 0) {
-			variablesSerializedTyped.addAll(variablesSerialized);
-		}
-
-		mergeVariablesValuesHistory(
-			variablesDeserializedTyped,
-			variablesSerializedTyped,
-			deserializeValues);
-
-		Collection<VariableHistory> variables = (deserializeValues) ? variablesDeserialized : variablesSerialized;
-		return variables;
+		return uriBuilder;
 	}
 
 	@Override
