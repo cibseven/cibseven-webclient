@@ -14,14 +14,13 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-package org.cibseven.modeler.config;
+package org.cibseven.webapp.config;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.cibseven.webapp.config.SevenWebclientProperties;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.properties.bind.Bindable;
@@ -49,7 +48,7 @@ import org.springframework.util.StringUtils;
  * <p>Registered in {@code META-INF/spring.factories}. Runs last, so the application's configuration
  * files and the webclient's own are already in the environment.</p>
  */
-public class ModelerEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
+public class WebclientDataSourceEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
     static final String DATA_SOURCE_AUTO_CONFIGURATION =
         "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration";
@@ -59,12 +58,14 @@ public class ModelerEnvironmentPostProcessor implements EnvironmentPostProcessor
     private static final ConfigurationPropertyName APPLICATION_DATA_SOURCE = ConfigurationPropertyName.of("spring.datasource");
     /** url, jdbc-url and jndi-name in their uniform form, as relaxed binding compares them. */
     private static final Set<String> LOCATING_KEYS = Set.of("url", "jdbcurl", "jndiname");
+    /** What a property source that cannot be listed, such as the JNDI environment of a war, is asked for by name. */
+    private static final List<String> LOCATING_PROPERTIES = List.of("spring.datasource.url", "spring.datasource.jndi-name");
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         Binder binder = Binder.get(environment);
         if (!binder.bind(SevenWebclientProperties.STANDALONE, Boolean.class).orElse(false)
-                || configuresDataSource(environment)
+                || configuresDataSource(environment, binder)
                 || needsApplicationDataSource(binder)) {
             return;
         }
@@ -74,7 +75,8 @@ public class ModelerEnvironmentPostProcessor implements EnvironmentPostProcessor
             return;
         }
         excluded.add(DATA_SOURCE_AUTO_CONFIGURATION);
-        // Highest precedence, with the application's own exclusions merged in: they stay, and so does this one
+        // Highest precedence, with the application's own exclusions merged in: they stay, and so does this one.
+        // Exclusions of a source added later, such as an @PropertySource, would be hidden; the webclient has none
         environment.getPropertySources().addFirst(
             new MapPropertySource(PROPERTY_SOURCE_NAME, Map.of(EXCLUDE_PROPERTY, String.join(",", excluded))));
     }
@@ -83,8 +85,13 @@ public class ModelerEnvironmentPostProcessor implements EnvironmentPostProcessor
      * Whether the application configures a data source: a {@code url}, {@code jdbc-url} or {@code jndi-name}
      * that is not empty anywhere under {@code spring.datasource}, whichever pool it is for, environment
      * variables included. Credentials or a driver without a url locate no database, so they do not count.
+     * Sources that cannot be listed, such as a Tomcat {@code <Environment>} entry, show only
+     * {@code spring.datasource.url} and {@code spring.datasource.jndi-name}.
      */
-    private static boolean configuresDataSource(ConfigurableEnvironment environment) {
+    private static boolean configuresDataSource(ConfigurableEnvironment environment, Binder binder) {
+        if (LOCATING_PROPERTIES.stream().anyMatch(name -> hasText(binder, name))) {
+            return true;
+        }
         for (ConfigurationPropertySource source : ConfigurationPropertySources.get(environment)) {
             if (source instanceof IterableConfigurationPropertySource iterable && iterable.stream()
                     .filter(name -> APPLICATION_DATA_SOURCE.isAncestorOf(name)

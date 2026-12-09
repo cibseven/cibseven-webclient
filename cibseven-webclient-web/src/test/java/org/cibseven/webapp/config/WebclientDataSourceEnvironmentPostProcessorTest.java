@@ -14,7 +14,7 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-package org.cibseven.modeler.config;
+package org.cibseven.webapp.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,13 +22,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.cibseven.webapp.config.SevenWebclientProperties;
-import org.cibseven.webapp.config.StandaloneDefaults;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
@@ -36,9 +35,9 @@ import org.springframework.core.env.SystemEnvironmentPropertySource;
  * When the webclient leaves Spring Boot's data source out: only as the application itself, and only
  * when nothing needs it.
  */
-class ModelerEnvironmentPostProcessorTest {
+class WebclientDataSourceEnvironmentPostProcessorTest {
 
-	private static final String DATA_SOURCE = ModelerEnvironmentPostProcessor.DATA_SOURCE_AUTO_CONFIGURATION;
+	private static final String DATA_SOURCE = WebclientDataSourceEnvironmentPostProcessor.DATA_SOURCE_AUTO_CONFIGURATION;
 
 	@Test
 	void modelerDisabledWithoutAnyDataSourceExcludesIt() {
@@ -96,6 +95,18 @@ class ModelerEnvironmentPostProcessorTest {
 		assertThat(excludedAfterEnvironmentVariables(Map.of())).containsExactly(DATA_SOURCE);
 	}
 
+	/**
+	 * A source that cannot be listed, such as the JNDI environment of a war with a Tomcat {@code <Environment>}
+	 * entry, is asked for the url and the JNDI name.
+	 */
+	@Test
+	void sourcesThatCannotBeListedCountToo() {
+		assertThat(excludedAfterUnlistedSource(Map.of("spring.datasource.url", "jdbc:h2:mem:app"))).isEmpty();
+		assertThat(excludedAfterUnlistedSource(Map.of("spring.datasource.jndi-name", "java:comp/env/jdbc/app"))).isEmpty();
+		assertThat(excludedAfterUnlistedSource(Map.of("spring.datasource.url", " "))).containsExactly(DATA_SOURCE);
+		assertThat(excludedAfterUnlistedSource(Map.of())).containsExactly(DATA_SOURCE);
+	}
+
 	/** A deployment template, such as the Helm chart, may set every key to an empty value by default. */
 	@Test
 	void blankValuesCountAsUnset() {
@@ -132,8 +143,8 @@ class ModelerEnvironmentPostProcessorTest {
 	@Test
 	void anExclusionThatIsAlreadyThereIsNotAddedTwice() {
 		StandardEnvironment environment = environment(Map.of("spring.autoconfigure.exclude", DATA_SOURCE));
-		new ModelerEnvironmentPostProcessor().postProcessEnvironment(environment, null);
-		assertThat(environment.getPropertySources().contains(ModelerEnvironmentPostProcessor.PROPERTY_SOURCE_NAME)).isFalse();
+		new WebclientDataSourceEnvironmentPostProcessor().postProcessEnvironment(environment, null);
+		assertThat(environment.getPropertySources().contains(WebclientDataSourceEnvironmentPostProcessor.PROPERTY_SOURCE_NAME)).isFalse();
 	}
 
 	private static List<String> excludedAfter(Map<String, Object> properties) {
@@ -145,6 +156,18 @@ class ModelerEnvironmentPostProcessorTest {
 		// Spring Boot maps SPRING_DATASOURCE_URL and the like only for a source carrying this name, as the real one does
 		environment.getPropertySources().addFirst(new SystemEnvironmentPropertySource(
 			StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, new HashMap<>(variables)));
+		return process(environment);
+	}
+
+	private static List<String> excludedAfterUnlistedSource(Map<String, Object> properties) {
+		StandardEnvironment environment = environment(Map.of());
+		// Answers by name only, as Spring's JndiPropertySource does
+		environment.getPropertySources().addFirst(new PropertySource<Map<String, Object>>("jndiProperties", properties) {
+			@Override
+			public Object getProperty(String name) {
+				return getSource().get(name);
+			}
+		});
 		return process(environment);
 	}
 
@@ -161,7 +184,7 @@ class ModelerEnvironmentPostProcessorTest {
 	}
 
 	private static List<String> process(StandardEnvironment environment) {
-		new ModelerEnvironmentPostProcessor().postProcessEnvironment(environment, null);
+		new WebclientDataSourceEnvironmentPostProcessor().postProcessEnvironment(environment, null);
 		return Binder.get(environment).bind("spring.autoconfigure.exclude", Bindable.listOf(String.class)).orElse(List.of());
 	}
 }

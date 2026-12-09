@@ -14,14 +14,14 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-package org.cibseven.modeler.config;
+package org.cibseven.webapp.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import javax.sql.DataSource;
 
+import org.cibseven.modeler.config.ModelerAutoConfiguration;
 import org.cibseven.webapp.SevenWebclientContext;
-import org.cibseven.webapp.config.StandaloneDefaults;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.WebApplicationType;
@@ -34,7 +34,7 @@ import org.springframework.context.ConfigurableApplicationContext;
  * data source is there or not. Calling the post-processor directly cannot show whether Spring Boot
  * loads it at all, which it did not until CIB7-3006.
  */
-class ModelerEnvironmentPostProcessorStartupTest {
+class WebclientDataSourceEnvironmentPostProcessorStartupTest {
 
 	@Test
 	void modelerDisabledWithoutADataSourceStartsWithoutOne() {
