@@ -67,6 +67,25 @@ describe('CellActionButton', () => {
     expect(parentClicks).toBe(0)
   })
 
+  // A button without a type submits the form it sits in, as the delete button of AdvancedSearchModal does
+  it('does not submit a form it sits in', async () => {
+    let submits = 0
+    wrapper = mountWithDefaults({
+      components: { CellActionButton },
+      template: '<form @submit.prevent="onSubmit"><CellActionButton title="Delete" icon="mdi-delete-outline"/></form>',
+      methods: { onSubmit() { submits++ } }
+    }, { attachTo: document.body })
+    const button = wrapper.find('button')
+    expect(button.attributes('type')).toBe('button')
+    button.element.click()
+    expect(submits).toBe(0)
+  })
+
+  it('keeps a type passed by the parent', () => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Search' }, attrs: { type: 'submit' } })
+    expect(wrapper.find('button').attributes('type')).toBe('submit')
+  })
+
   it('passes attributes such as disabled and extra classes to the button', () => {
     wrapper = mountWithDefaults(CellActionButton, {
       props: { title: 'Search', icon: 'mdi-magnify' },

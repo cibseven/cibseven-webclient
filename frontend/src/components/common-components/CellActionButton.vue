@@ -27,7 +27,7 @@
     <span v-if="icon" :class="iconClasses" aria-hidden="true"></span>
     <slot></slot>
   </a>
-  <button v-else v-bind="$attrs" @click.stop="onClick" :class="variantClasses.button" :title="title" :aria-label="ariaLabel"
+  <button v-else type="button" v-bind="$attrs" @click.stop="onClick" :class="variantClasses.button" :title="title" :aria-label="ariaLabel"
     :disabled="disabled">
     <span v-if="icon" :class="iconClasses" aria-hidden="true"></span>
     <slot></slot>

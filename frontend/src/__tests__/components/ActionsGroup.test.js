@@ -256,6 +256,12 @@ describe('ActionsGroup.vue', () => {
       expect(button.find('[title]').exists()).toBe(false)
     })
 
+    // ActionsGroup is a library export: a group inside a form must not submit it
+    it.each(['lg', 'sm'])('gives the %s toggle the type "button", so it does not submit a form', (toggleSize) => {
+      createWrapper({ actions: actionsOf(2), toggleSize })
+      expect(toggle(wrapper).attributes('type')).toBe('button')
+    })
+
     it('names the group "Actions" when it has no tooltip', () => {
       createWrapper({ actions: actionsOf(2) })
       expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('actionsGroup.actions')

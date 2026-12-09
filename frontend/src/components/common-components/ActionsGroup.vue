@@ -40,13 +40,13 @@
          menus of other groups see it and close -->
     <div v-if="menuActions.length > 0" ref="dropdown" class="dropdown actions-group-menu">
 
-      <button v-if="toggleSizeSmall" ref="toggleButton" :class="['btn btn-sm', 'btn-link', 'hovered-button']"
+      <button v-if="toggleSizeSmall" ref="toggleButton" type="button" :class="['btn btn-sm', 'btn-link', 'hovered-button']"
         :aria-haspopup="true" :aria-expanded="String(menuOpen)" :aria-label="toggleLabel" :title="toggleTooltip"
         @click="toggleMenu" @keydown="onToggleKeydown">
         <span class="mdi mdi-18px mdi-dots-vertical" aria-hidden="true"></span>
       </button>
 
-      <button v-else ref="toggleButton" :class="['btn btn-sm', 'btn-light', 'd-inline-flex align-items-center']"
+      <button v-else ref="toggleButton" type="button" :class="['btn btn-sm', 'btn-light', 'd-inline-flex align-items-center']"
         :aria-haspopup="true" :aria-expanded="String(menuOpen)" :aria-label="toggleLabel" :title="toggleTooltip"
         @click="toggleMenu" @keydown="onToggleKeydown">
         <span class="ms-1">{{ toggleLabel }}</span>
