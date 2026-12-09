@@ -218,11 +218,24 @@ describe('FilterModal', () => {
       expect(wrapper.vm.criteriasToAdd).toEqual([
         { key: 'processVariables', name: 'Process variables', value: processVariables }
       ])
-      const text = wrapper.text()
-      expect(text).toContain('market')
-      expect(text).toContain('FR')
-      expect(text).toContain('amount')
-      expect(text).toContain('2000')
+      const rows = wrapper.findAll('.d-flex.gap-1').map(row => row.findAll('span').map(span => span.text()))
+      expect(rows).toEqual([
+        ['market', '=', 'FR'],
+        ['amount', '>', '2000']
+      ])
+    })
+
+    it('lists a process variables criterion added in the dialog', async () => {
+      const wrapper = getWrapper({ renderModal: true })
+      wrapper.vm.criterias = [{ value: 'processVariables', type: 'variable' }]
+      wrapper.vm.selectedCriteriaKey = 'processVariables'
+      wrapper.vm.selectCriteria('processVariables')
+      wrapper.vm.selectedCriteriaVariable = [{ name: 'market', operator: 'eq', value: 'FR' }]
+      wrapper.vm.addCriteria()
+      await wrapper.vm.$nextTick()
+
+      const rows = wrapper.findAll('.d-flex.gap-1').map(row => row.findAll('span').map(span => span.text()))
+      expect(rows).toEqual([['market', '=', 'FR']])
     })
   })
 

@@ -261,7 +261,7 @@ export default {
   },
   methods: { // TODO: Refactor, many methods and unnecessary structur,,
     dateExamples,
-    // Saved process variable criteria only keep name, operator and value, so the label comes from the operator
+    // Process variable criteria (saved or added in this dialog) only have name, operator and value, so the label comes from the operator
     getOperatorLabel: function(operator) {
       const variableOperator = this.variableOperators.find(op => op.value === operator)
       return variableOperator ? this.$t(variableOperator.label) : operator ?? ''
