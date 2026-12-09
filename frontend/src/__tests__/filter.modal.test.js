@@ -22,7 +22,14 @@ import FilterModal from '@/components/task/filter/FilterModal.vue'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-function getWrapper() {
+// Renders the modal content, so the criteria table can be checked
+const ModalStub = {
+  name: 'BModal',
+  template: '<div><slot /></div>',
+  methods: { show: () => {}, hide: () => {} }
+}
+
+function getWrapper({ selected = {}, renderModal = false } = {}) {
   const mockStore = {
     state: {
       filter: {
@@ -31,7 +38,8 @@ function getWrapper() {
           name: 'mock-name',
           properties: {
             priority: 'high'
-          }
+          },
+          ...selected
         },
         list: []
       },
@@ -63,7 +71,7 @@ function getWrapper() {
         'b-form-select': true,
         'b-button': true,
         'b-form-checkbox': true,
-        'b-modal': true,
+        'b-modal': renderModal ? ModalStub : true,
         'b-badge': true
       },
       plugins: [i18n],
@@ -174,6 +182,60 @@ describe('FilterModal', () => {
       wrapper.vm.selectedCriteriaValue = 'a, b,c'
       wrapper.vm.addCriteria()
       expect(wrapper.vm.criteriasToAdd[0].value).toEqual(['a', 'b', 'c'])
+    })
+  })
+
+  describe('process variables criteria (CIB7-3050)', () => {
+    const processVariables = [
+      { name: 'market', operator: 'eq', value: 'FR' },
+      { name: 'amount', operator: 'gt', value: '2000' }
+    ]
+
+    it.each([
+      ['eq', '='],
+      ['neq', '≠'],
+      ['gt', '>'],
+      ['gteq', '>='],
+      ['lt', '<'],
+      ['lteq', '<='],
+    ])('getOperatorLabel("%s") → "%s"', (operator, expected) => {
+      const wrapper = getWrapper()
+      expect(wrapper.vm.getOperatorLabel(operator)).toBe(expected)
+    })
+
+    it('falls back to the raw operator when it is unknown', () => {
+      const wrapper = getWrapper()
+      expect(wrapper.vm.getOperatorLabel('like')).toBe('like')
+      expect(wrapper.vm.getOperatorLabel(undefined)).toBe('')
+    })
+
+    it('lists a saved process variables criterion when an existing filter is edited', async () => {
+      const wrapper = getWrapper({ selected: { query: { processVariables } }, renderModal: true })
+      wrapper.vm.$root.config = { filters: [{ key: 'processVariables', type: 'variable' }] }
+      wrapper.vm.showFilterDialog('edit')
+      await wrapper.vm.$nextTick()
+
+      expect(wrapper.vm.criteriasToAdd).toEqual([
+        { key: 'processVariables', name: 'Process variables', value: processVariables }
+      ])
+      const rows = wrapper.findAll('.d-flex.gap-1').map(row => row.findAll('span').map(span => span.text()))
+      expect(rows).toEqual([
+        ['market', '=', 'FR'],
+        ['amount', '>', '2000']
+      ])
+    })
+
+    it('lists a process variables criterion added in the dialog', async () => {
+      const wrapper = getWrapper({ renderModal: true })
+      wrapper.vm.criterias = [{ value: 'processVariables', type: 'variable' }]
+      wrapper.vm.selectedCriteriaKey = 'processVariables'
+      wrapper.vm.selectCriteria('processVariables')
+      wrapper.vm.selectedCriteriaVariable = [{ name: 'market', operator: 'eq', value: 'FR' }]
+      wrapper.vm.addCriteria()
+      await wrapper.vm.$nextTick()
+
+      const rows = wrapper.findAll('.d-flex.gap-1').map(row => row.findAll('span').map(span => span.text()))
+      expect(rows).toEqual([['market', '=', 'FR']])
     })
   })
 
