@@ -41,6 +41,13 @@ import lombok.extern.slf4j.Slf4j;
  * ({@code key:version:uuid} is only used up to 64 characters) nor the latest version of the
  * key says which definition a task belongs to. A deployed definition never changes, so the
  * resolved names are kept per engine and the task list needs no extra engine call once warm.
+ *
+ * <p>The cache is shared across users on purpose and does not check READ permission on the
+ * definition: a user who may see a task but not read its process definition sees the name once
+ * another user has loaded it, and a revoked permission takes effect only once the entry is
+ * evicted. Only the name is exposed, of a task the user can already see, and the Camunda 7
+ * Tasklist's cache behaves the same way. A per-user cache would store the same name once per user
+ * and ask the engine again for every new session.
  */
 @Slf4j
 public class ProcessDefinitionNameCache {
@@ -116,11 +123,13 @@ public class ProcessDefinitionNameCache {
 		return names;
 	}
 
+	/** The embedded engine's own exception, matched by name: this module cannot depend on the engine. */
+	static final String ENGINE_AUTHORIZATION_EXCEPTION = "org.cibseven.bpm.engine.AuthorizationException";
+
 	static boolean isUnreadableOrGone(RuntimeException e) {
 		return e instanceof NoObjectFoundException || e instanceof PermissionDeniedException
 			|| e instanceof AccessDeniedException
-			// the embedded engine's own exception: this module cannot depend on the engine
-			|| "AuthorizationException".equals(e.getClass().getSimpleName());
+			|| ENGINE_AUTHORIZATION_EXCEPTION.equals(e.getClass().getName());
 	}
 
 	int size() {

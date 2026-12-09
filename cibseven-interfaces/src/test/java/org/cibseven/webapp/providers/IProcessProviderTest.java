@@ -65,7 +65,7 @@ class IProcessProviderTest {
 			.isEqualTo(Map.of("order:1:aaa", "Order (v1)", "order:2:bbb", "Order (v2)"));
 	}
 
-	/** Stands in for the embedded engine's exception, which this module cannot depend on. */
+	/** Shares only the simple name with the engine's exception. */
 	static class AuthorizationException extends RuntimeException {
 		AuthorizationException(String message) { super(message); }
 	}
@@ -76,7 +76,7 @@ class IProcessProviderTest {
 		doThrow(new PermissionDeniedException("not authorized", new RuntimeException("403")))
 			.when(provider).findProcessById("secret:1:bbb", Optional.of(false), user);
 		// what the embedded engine throws when the provider calls itself, past its proxy
-		doThrow(new AuthorizationException("demo may not read secret:2:ccc"))
+		doThrow(new org.cibseven.bpm.engine.AuthorizationException("demo may not read secret:2:ccc"))
 			.when(provider).findProcessById("secret:2:ccc", Optional.of(false), user);
 		doThrow(new NoObjectFoundException("no definition gone:1:ddd")).when(provider).findProcessById("gone:1:ddd", Optional.of(false), user);
 		doReturn(null).when(provider).findProcessById("gone:2:eee", Optional.of(false), user);
@@ -94,6 +94,15 @@ class IProcessProviderTest {
 		assertThatThrownBy(() -> provider.findProcessDefinitionNames(List.of("order:1:aaa"), user))
 			.isInstanceOf(SystemException.class)
 			.hasCauseInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
+	void findProcessDefinitionNames_passesOnAnotherExceptionWithTheEngineExceptionsSimpleName() {
+		doThrow(new AuthorizationException("not the engine's")).when(provider).findProcessById("order:1:aaa", Optional.of(false), user);
+
+		assertThatThrownBy(() -> provider.findProcessDefinitionNames(List.of("order:1:aaa"), user))
+			.isInstanceOf(SystemException.class)
+			.hasCauseInstanceOf(AuthorizationException.class);
 	}
 
 	@Test
