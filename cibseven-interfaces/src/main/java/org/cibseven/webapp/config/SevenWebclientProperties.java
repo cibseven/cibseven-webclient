@@ -64,6 +64,13 @@ public class SevenWebclientProperties {
 	/** Prefix of the webclient's own data source, read by the condition on its url before beans exist; unset by default. */
 	public static final String PERSISTENCE_DATASOURCE_PREFIX = PREFIX + ".persistence.datasource";
 
+	/**
+	 * Marks the webclient as the application itself (jar or war) rather than a part of another one: only
+	 * then it leaves Spring Boot's data source out when nothing needs it. Set by the webclient's own
+	 * application, not meant to be configured, so deliberately no property of this class.
+	 */
+	public static final String STANDALONE = PREFIX + ".standalone";
+
 	/** Placeholder of {@link Services#getBasePath()} for {@code @RequestMapping}. */
 	public static final String SERVICES_BASE_PATH = "${" + PREFIX + ".services.basePath:" + Services.DEFAULT_BASE_PATH + "}";
 

@@ -43,6 +43,11 @@ public class StandaloneDefaultsTest {
 	}
 
 	@Test
+	void marksTheWebclientAsTheApplicationItself() {
+		assertEquals("true", withStandaloneDefaults(Map.of()).getProperty(SevenWebclientProperties.STANDALONE));
+	}
+
+	@Test
 	void disablesOpenInViewLikeTheFormerlyShippedApplicationYaml() {
 		assertEquals("false", withStandaloneDefaults(Map.of()).getProperty("spring.jpa.open-in-view"));
 	}
