@@ -15,16 +15,19 @@
  *  limitations under the License.
  */
 
+import { isMobile } from '@/utils/init.js'
+
 // Bootstrap's `md` breakpoint: below it, the display counts as small
 export const SMALL_DISPLAY_QUERY = '(max-width: 767.98px)'
 
 /**
- * A base component (`extends: SmallDisplay`) with the data `smallDisplay`: `true` while the window
- * is narrower than SMALL_DISPLAY_QUERY. It follows a change of the window size, and stays `false`
- * where the browser has no `matchMedia`.
+ * A base component (`extends: SmallDisplay`) with the data `smallDisplay`: always `true` on a mobile
+ * device (`isMobile()`, utils/init.js), otherwise `true` while the window is narrower than
+ * SMALL_DISPLAY_QUERY. It follows a change of the window size, and stays `false` where the browser
+ * has no `matchMedia`.
  *
- * Unlike `isMobile()` (utils/init.js), which tells the operating system, it is about the room the
- * page has, so a narrow desktop window counts as small too.
+ * Unlike `isMobile()`, which tells the operating system, it is also about the room the page has, so
+ * a narrow desktop window counts as small too.
  */
 export default {
   name: 'SmallDisplay',
@@ -34,6 +37,10 @@ export default {
     }
   },
   mounted() {
+    if (isMobile()) {
+      this.smallDisplay = true
+      return
+    }
     this.smallDisplayQuery = window.matchMedia?.(SMALL_DISPLAY_QUERY)
     if (!this.smallDisplayQuery) return
     this.onSmallDisplayChange(this.smallDisplayQuery)

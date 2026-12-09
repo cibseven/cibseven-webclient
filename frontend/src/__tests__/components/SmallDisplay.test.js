@@ -16,7 +16,10 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { isMobile } from '@/utils/init.js'
 import SmallDisplay, { SMALL_DISPLAY_QUERY } from '@/components/common-components/SmallDisplay.js'
+
+vi.mock('@/utils/init.js', () => ({ isMobile: vi.fn(() => false) }))
 
 // A component that extends the base, as InstancesTable does
 const Component = {
@@ -33,6 +36,16 @@ describe('SmallDisplay', () => {
     const wrapper = mount(Component)
     expect(wrapper.vm.smallDisplay).toBe(false)
     wrapper.unmount()
+  })
+
+  it('is true on a mobile device without asking matchMedia', () => {
+    isMobile.mockReturnValueOnce(true)
+    window.matchMedia = vi.fn()
+    const wrapper = mount(Component)
+    expect(wrapper.vm.smallDisplay).toBe(true)
+    expect(window.matchMedia).not.toHaveBeenCalled()
+    wrapper.unmount()
+    delete window.matchMedia
   })
 
   // jsdom has no matchMedia: a fake media query list that can change its match
