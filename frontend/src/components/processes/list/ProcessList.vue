@@ -86,7 +86,7 @@
         <template v-slot:cell(actions)="table">
           <component :is="ProcessDefinitionActionsPlugin" v-if="ProcessDefinitionActionsPlugin" :item="table.item" :onlyWithIncidents="onlyIncidents" :onlyActive="onlyActive"></component>
           <CellActionButton @click.stop="goToShowProcessHistory(table.item)" :title="$t('process.showManagement')" icon="mdi-account-tie-outline"></CellActionButton>
-          <CellActionButton @click.stop="goToDeployment(table.item)" :title="$t('process.showDeployment')" icon="mdi-file-eye-outline"></CellActionButton>
+          <CellActionButton @click.stop="goToDeployment(table.item)" :title="$t('process.showDeployment.tooltip')" icon="mdi-file-eye-outline"></CellActionButton>
         </template>
       </FlowTable>
       <div v-if="!processesFiltered.length">

@@ -24,7 +24,7 @@ export default mergeConfig(
     test: {
       server: {
         deps: {
-          inline: [/cibseven-modeler/, /@bpmn-io\/form-js/],
+          inline: [/cibseven-modeler/, /@bpmn-io\/form-js/, /@cib\/common-frontend/],
         },
       },
       environment: 'jsdom',

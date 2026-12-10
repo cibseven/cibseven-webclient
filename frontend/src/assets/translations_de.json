@@ -104,12 +104,21 @@
 		"start": "Starten",
 		"showProcess": "Prozess anzeigen",
 		"showInstance": "Instanz anzeigen",
-		"downloadBpmn": "BPMN file herunterladen",
-		"openModeler": "BPMN-Datei im Modeler öffnen",
+		"downloadBpmn": {
+			"title": "BPMN-Datei herunterladen",
+			"tooltip": "Die BPMN-Datei der Prozessdefinition herunterladen"
+		},
+		"openModeler": {
+			"title": "BPMN-Datei im Modeler öffnen",
+			"tooltip": "Die BPMN-Datei der Prozessdefinition im Modeler öffnen"
+		},
 		"openModelerDmn": "DMN-Datei im Modeler öffnen",
 		"showManagement": "Verwaltung",
 		"showHistory": "Historie",
-		"showDeployment": "Deployment ansehen",
+		"showDeployment": {
+			"title": "Deployment ansehen",
+			"tooltip": "Das Deployment der Prozessdefinition anzeigen"
+		},
 		"organizeDeployment": "Deployments organisieren",
 		"tasks": "Aufgaben",
 		"processCheck": "Prozess gestartet - Überprüfen Sie Ihre {tasks}",
@@ -182,12 +191,30 @@
 		"runningInstances": "Instanzen",
 		"instances": "Instanzen",
 		"statistics": "Statistik",
-		"suspendInstance": "Prozessinstanz anhalten",
-		"stopInstance": "Prozessinstanz stoppen",
-		"deleteHistoryInstance": "Historische Prozessinstanz löschen",
-		"suspendProcess": "Prozessdefinition aussetzen",
-		"activateProcess": "Prozessdefinition aktivieren",
-		"activateInstance": "Prozessausführung aktivieren",
+		"suspendInstance": {
+			"title": "Anhalten",
+			"tooltip": "Die Prozessinstanz anhalten, bis sie wieder aktiviert wird"
+		},
+		"stopInstance": {
+			"title": "Stoppen",
+			"tooltip": "Die laufende Prozessinstanz stoppen; ihre Historie bleibt erhalten"
+		},
+		"deleteHistoryInstance": {
+			"title": "Löschen",
+			"tooltip": "Die Historie der beendeten Prozessinstanz löschen"
+		},
+		"suspendProcess": {
+			"title": "Aussetzen",
+			"tooltip": "Die Prozessdefinition und alle laufenden Instanzen aussetzen"
+		},
+		"activateProcess": {
+			"title": "Aktivieren",
+			"tooltip": "Die Prozessdefinition und alle ausgesetzten Instanzen aktivieren"
+		},
+		"activateInstance": {
+			"title": "Aktivieren",
+			"tooltip": "Die angehaltene Prozessinstanz aktivieren, damit sie weiterläuft"
+		},
 		"copySuccess": "Ausgewählter Wert kopiert",
 		"refreshVersions": "Historische Versionen aktualisieren",
 		"loadAllStatistics": "Alle Instanzstatistiken laden",
@@ -1454,5 +1481,14 @@
 		"validation": "Bitte eine gültige Zahl zwischen {min} und {max} eingeben",
 		"engineDefaultHint": "Standardwert dieser Engine.",
 		"enforcedHint": "Diese Engine erfordert eine explizite Verlaufsaufbewahrungsdauer; \"Unbegrenzt\" ist nicht verfügbar."
+	},
+	"actionsGroup": {
+		"actions": "Aktionen",
+		"tooltip": {
+			"process-definition": "Aktionen für Prozessdefinition",
+			"process-instances": "Aktionen für Prozessinstanzen",
+			"process-instance": "Aktionen für Prozessinstanz",
+			"process-variables": "Aktionen für Prozessvariablen"
+		}
 	}
 }

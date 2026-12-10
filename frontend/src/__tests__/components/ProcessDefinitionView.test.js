@@ -221,3 +221,42 @@ describe('ProcessDefinitionView - mounted', () => {
     expect(ProcessService.findProcessById).not.toHaveBeenCalled()
   })
 })
+
+describe('ProcessDefinitionView - small display', () => {
+  // SmallDisplay (tested on its own) sets smallDisplay from the window width
+  it('extends SmallDisplay and tells the instance actions in the header', async () => {
+    expect(ProcessDefinitionView.extends.name).toBe('SmallDisplay')
+    const wrapper = createWrapper({ instanceId: 'pi2' })
+    await flushPromises()
+    const group = () => wrapper.findComponent({ name: 'ProcessInstanceActionsGroup' })
+    expect(group().props('smallDisplay')).toBe(false)
+
+    await wrapper.setData({ smallDisplay: true })
+    expect(group().props('smallDisplay')).toBe(true)
+  })
+})
+
+describe('ProcessDefinitionView - instance actions in the header', () => {
+  // ProcessInstanceActionsGroup leaves the success message to its parent: after a stop or a delete it is closed
+  it('shows the success after each action on the open instance', async () => {
+    const show = vi.fn()
+    const SuccessAlert = { name: 'SuccessAlert', methods: { show }, template: '<div></div>' }
+    const wrapper = createWrapper({ instanceId: 'pi2' }, { SuccessAlert })
+    await flushPromises()
+    const group = () => wrapper.findComponent({ name: 'ProcessInstanceActionsGroup' })
+
+    group().vm.$emit('state-changed', 'SUSPENDED')
+    expect(wrapper.vm.selectedInstance.state).toBe('SUSPENDED')
+    expect(show).toHaveBeenCalledTimes(1)
+
+    group().vm.$emit('instance-deleted')
+    expect(show).toHaveBeenCalledTimes(2)
+
+    // the stopped instance is loaded again, from history
+    group().vm.$emit('instance-stopped')
+    expect(show).toHaveBeenCalledTimes(3)
+    expect(wrapper.vm.selectedInstance).toBeNull()
+    await flushPromises()
+    expect(wrapper.vm.selectedInstance).toMatchObject({ id: 'pi2' })
+  })
+})

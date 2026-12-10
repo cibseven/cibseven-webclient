@@ -92,6 +92,12 @@ export { isStartableInTasklist, hasStartableProcesses } from '@/utils/process.js
 // components
 export { default as CibSeven } from '@/components/CibSeven.vue'
 export { default as CellActionButton } from '@/components/common-components/CellActionButton.vue'
+export { default as ActionsGroup } from '@/components/common-components/ActionsGroup.vue'
+export { default as SmallDisplay, SMALL_DISPLAY_QUERY } from '@/components/common-components/SmallDisplay.js'
+export { default as ProcessDefinitionActionsGroup } from '@/components/process/action-group/ProcessDefinitionActionsGroup.vue'
+export { default as ProcessInstanceActionsGroup } from '@/components/process/action-group/ProcessInstanceActionsGroup.vue'
+export { default as ProcessDefinitionInstancesActionsGroup } from '@/components/process/action-group/ProcessDefinitionInstancesActionsGroup.vue'
+export { default as ProcessInstanceVariablesActionsGroup } from '@/components/process/action-group/ProcessInstanceVariablesActionsGroup.vue'
 export { default as SearchInput } from '@/components/common-components/SearchInput.vue'
 export { default as AboutModal } from '@/components/modals/AboutModal.vue'
 export { default as FeedbackModal } from '@/components/modals/FeedbackModal.vue'

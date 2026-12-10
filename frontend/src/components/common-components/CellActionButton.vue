@@ -17,28 +17,69 @@
 
 -->
 <template>
-  <router-link v-bind="$attrs" v-if="to" :to="to" :title="title" class="text-decoration-none rounded hovered-link">
-    <span v-if="icon" :class="'mdi mdi-18px ' + icon"></span>
+  <router-link v-bind="$attrs" v-if="to && !disabled" :to="to" :title="title" :aria-label="ariaLabel"
+    :class="['text-decoration-none', variantClasses.link]">
+    <span v-if="icon" :class="iconClasses" aria-hidden="true"></span>
     <slot></slot>
   </router-link>
-  <button v-else v-bind="$attrs" @click.stop="onClick" class="btn btn-link hovered-button" :title="title">
-    <span v-if="icon" :class="'mdi mdi-18px ' + icon"></span>
+  <a v-bind="$attrs" v-else-if="href && !disabled" :href="href" :target="target" :rel="rel" :title="title" :aria-label="ariaLabel"
+    :class="['text-decoration-none', variantClasses.link]">
+    <span v-if="icon" :class="iconClasses" aria-hidden="true"></span>
+    <slot></slot>
+  </a>
+  <button v-else type="button" v-bind="$attrs" @click.stop="onClick" :class="variantClasses.button" :title="title" :aria-label="ariaLabel"
+    :disabled="disabled">
+    <span v-if="icon" :class="iconClasses" aria-hidden="true"></span>
     <slot></slot>
   </button>
 </template>
 
 <script>
+/**
+ * The button of a table cell or an action group: a "simple icon" (`variant` 'link', the default),
+ * or a light button with text (`variant` 'light'). It is a router link with `to`, a link with
+ * `href`, and otherwise a button that emits `click`; the click does not reach the row. A disabled
+ * one is a disabled button whatever its kind, as a link cannot be disabled.
+ *
+ * The template has no comment before its root: Vue keeps comments in development, which would
+ * make it a fragment, without a single root element for `$el` and the attributes.
+ */
 export default {
   name: 'CellActionButton',
+  inheritAttrs: false,
   emits: ['click'],
-  props: { 
+  props: {
     title: { type: String, required: true },
+    // An mdi icon (`mdi-…`) gets the mdi base and size classes; another icon font's class is used as it is
     icon: { type: String, required: false, default: undefined },
-    to: { type: [String, Object], default: undefined }
+    to: { type: [String, Object], default: undefined },
+    // A URL, opened in `target`; `_blank` gets `rel="noopener noreferrer"`
+    href: { type: String, default: undefined },
+    target: { type: String, default: undefined },
+    // Names a button without text for screen readers, where the title alone is not read
+    ariaLabel: { type: String, default: undefined },
+    disabled: { type: Boolean, default: false },
+    variant: { type: String, default: 'link', validator: variant => ['link', 'light'].includes(variant) }
+  },
+  computed: {
+    iconClasses() {
+      const classes = this.icon.startsWith('mdi-') ? ['mdi mdi-18px', this.icon] : [this.icon]
+      return this.$slots.default ? [...classes, 'me-1'] : classes
+    },
+    rel() {
+      return this.target === '_blank' ? 'noopener noreferrer' : undefined
+    },
+    // A light button centres its icon and its text: the 18px icon is taller than the text, which would
+    // otherwise sit on the baseline below the middle
+    variantClasses() {
+      return this.variant === 'light'
+        ? { link: 'btn btn-sm btn-light d-inline-flex align-items-center', button: 'btn btn-sm btn-light d-inline-flex align-items-center' }
+        : { link: 'rounded hovered-link', button: 'btn btn-link hovered-button' }
+    }
   },
   methods: {
     onClick(event) {
-      if (!this.to) {
+      if (!this.to && !this.href) {
         this.$emit('click', event)
       }
     }

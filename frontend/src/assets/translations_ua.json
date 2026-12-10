@@ -104,12 +104,21 @@
 		"start": "Почати",
 		"showProcess": "Показати процес",
 		"showInstance": "Показати екземпляр",
-		"downloadBpmn": "Завантажити файл BPMN",
-		"openModeler": "Відкрити BPMN файл у Modeler",
+		"downloadBpmn": {
+			"title": "Завантажити файл BPMN",
+			"tooltip": "Завантажити файл BPMN визначення процесу"
+		},
+		"openModeler": {
+			"title": "Відкрити BPMN файл у Modeler",
+			"tooltip": "Відкрити BPMN файл визначення процесу у Modeler"
+		},
 		"openModelerDmn": "Відкрити DMN файл у Modeler",
 		"showManagement": "Керування процесами",
 		"showHistory": "Історія змін",
-		"showDeployment": "Переглянути розгортання процесу",
+		"showDeployment": {
+			"title": "Переглянути розгортання процесу",
+			"tooltip": "Переглянути розгортання визначення процесу"
+		},
 		"organizeDeployment": "Організувати розгортання",
 		"tasks": "Задачі",
 		"processCheck": "Процес запущено – Перевірте Ваші {tasks}",
@@ -182,12 +191,30 @@
 		"runningInstances": "Екземпляри",
 		"instances": "Екземпляри процесів",
 		"statistics": "Статистика",
-		"suspendInstance": "Призупинити екземпляр процесу",
-		"stopInstance": "Зупинити екземпляр процесу",
-		"deleteHistoryInstance": "Видалити історичний екземпляр процесу",
-		"suspendProcess": "Призупинити визначення процесу",
-		"activateProcess": "Активувати визначення процесу",
-		"activateInstance": "Активувати екземпляр процесу",
+		"suspendInstance": {
+			"title": "Призупинити",
+			"tooltip": "Призупинити екземпляр процесу до його повторної активації"
+		},
+		"stopInstance": {
+			"title": "Зупинити",
+			"tooltip": "Зупинити запущений екземпляр процесу; його історія зберігається"
+		},
+		"deleteHistoryInstance": {
+			"title": "Видалити",
+			"tooltip": "Видалити історію завершеного екземпляра процесу"
+		},
+		"suspendProcess": {
+			"title": "Призупинити",
+			"tooltip": "Призупинити визначення процесу та всі активні екземпляри"
+		},
+		"activateProcess": {
+			"title": "Активувати",
+			"tooltip": "Активувати визначення процесу та всі його призупинені екземпляри"
+		},
+		"activateInstance": {
+			"title": "Активувати",
+			"tooltip": "Активувати призупинений екземпляр процесу, щоб він продовжив роботу"
+		},
 		"copySuccess": "Значення скопійовано",
 		"refreshVersions": "Оновити історію версій",
 		"loadAllStatistics": "Завантажити всю статистику екземплярів",
@@ -1453,5 +1480,14 @@
 		"validation": "Введіть дійсне число від {min} до {max}",
 		"engineDefaultHint": "Значення за замовчуванням для цього рушія.",
 		"enforcedHint": "Цей рушій вимагає явного терміну зберігання історії; варіант \"без обмеження\" недоступний."
+	},
+	"actionsGroup": {
+		"actions": "Дії",
+		"tooltip": {
+			"process-definition": "Дії для визначення процесу",
+			"process-instances": "Дії для екземплярів процесу",
+			"process-instance": "Дії для екземпляра процесу",
+			"process-variables": "Дії для змінних процесу"
+		}
 	}
 }

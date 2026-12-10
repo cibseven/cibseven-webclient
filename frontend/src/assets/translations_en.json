@@ -104,12 +104,21 @@
 		"start": "Start",
 		"showProcess": "View process",
 		"showInstance": "View instance",
-		"downloadBpmn": "Download BPMN file",
-		"openModeler": "Open BPMN file in Modeler",
+		"downloadBpmn": {
+			"title": "Download BPMN file",
+			"tooltip": "Download the BPMN file of the process definition"
+		},
+		"openModeler": {
+			"title": "Open BPMN file in Modeler",
+			"tooltip": "Open the BPMN file of the process definition in the Modeler"
+		},
 		"openModelerDmn": "Open DMN file in Modeler",
 		"showManagement": "Management",
 		"showHistory": "History",
-		"showDeployment": "See deployment",
+		"showDeployment": {
+			"title": "See deployment",
+			"tooltip": "View the deployment of the process definition"
+		},
 		"organizeDeployment": "Organize deployments",
 		"tasks": "tasks",
 		"processCheck": "Process started - Check your {tasks}",
@@ -182,12 +191,30 @@
 		"runningInstances": "Instances",		
 		"instances": "Instances",
 		"statistics": "Statistics",
-		"suspendInstance": "Suspend process instance",
-		"stopInstance": "Stop process instance",
-		"deleteHistoryInstance": "Delete history process instance",
-		"suspendProcess": "Suspend process definition",
-		"activateProcess": "Activate process definition",
-		"activateInstance": "Activate process instance",
+		"suspendInstance": {
+			"title": "Suspend",
+			"tooltip": "Suspend the process instance until it is activated again"
+		},
+		"stopInstance": {
+			"title": "Stop",
+			"tooltip": "Stop the running process instance; its history is kept"
+		},
+		"deleteHistoryInstance": {
+			"title": "Delete",
+			"tooltip": "Delete the history of the ended process instance"
+		},
+		"suspendProcess": {
+			"title": "Suspend",
+			"tooltip": "Suspend the process definition and all running instances"
+		},
+		"activateProcess": {
+			"title": "Activate",
+			"tooltip": "Activate the process definition and all its suspended instances"
+		},
+		"activateInstance": {
+			"title": "Activate",
+			"tooltip": "Activate the suspended process instance, so that it continues"
+		},
 		"copySuccess": "Selected value copied",
 		"refreshVersions": "Refresh history versions",
 		"loadAllStatistics": "Load all instance statistics",
@@ -1454,5 +1481,14 @@
 		"validation": "Please enter a valid number between {min} and {max}",
 		"engineDefaultHint": "Default value for this engine.",
 		"enforcedHint": "This engine requires an explicit history time to live; \"unlimited\" is not available."
+	},
+	"actionsGroup": {
+		"actions": "Actions",
+		"tooltip": {
+			"process-definition": "Process definition actions",
+			"process-instances": "Process instances actions",
+			"process-instance": "Process instance actions",
+			"process-variables": "Process variables actions"
+		}
 	}
 }

@@ -19,8 +19,15 @@
     <div class="d-flex ps-3 py-2">
       <b-button :title="$t('start.cockpit.processes.title')" variant="outline-secondary" href="#/seven/auth/processes/list" class="mdi mdi-18px mdi-arrow-left border-0"></b-button>
       <h4 class="ps-1 m-0 align-items-center d-flex" style="border-width: 3px !important">{{ processName }}</h4>
-      <b-button :disabled="!instances || instances.length === 0" :title="$t('process.exportInstances')" variant="outline-secondary" @click="exportCSV()"
-        class="ms-auto me-3 mdi mdi-18px mdi-download-outline border-0"></b-button>
+      <ProcessDefinitionActionsGroup v-if="process && !instanceId" class="ms-auto me-3" :process="process"
+        @state-changed="$refs.process?.refreshInstances()" />
+      <!-- the group leaves the success message to its parent: after a stop or a delete it is closed -->
+      <ProcessInstanceActionsGroup v-else-if="process && selectedInstance" class="ms-auto me-3"
+        :process="process" :instance="selectedInstance"
+        :small-display="smallDisplay"
+        @state-changed="onInstanceStateChanged($event); $refs.success.show()"
+        @instance-stopped="reloadInstance(); $refs.success.show()"
+        @instance-deleted="onInstanceDeleted(); $refs.success.show()" />
     </div>
     <SidebarsFlow ref="sidebars" class="border-top overflow-auto fixed-left-sidebar" :left-open="leftOpen" @update:left-open="onLeftOpenChanged" :left-caption="shortendLeftCaption">
       <template v-slot:left>
@@ -54,6 +61,7 @@
         :parent-process="parentProcess"
         @instance-deleted="onInstanceDeleted()"
         @filter-instances="filterInstances($event)"
+        @export-instances="exportCSV()"
       />
       <ProcessInstanceView ref="navbar-variables" v-else-if="process && selectedInstance && instanceId"
         :process="process"
@@ -69,6 +77,7 @@
       <WarningBox v-else-if="middlePaneError" :message="$t(middlePaneError.key, middlePaneError.params)"/>
     </SidebarsFlow>
     <TaskPopper ref="importPopper"></TaskPopper>
+    <SuccessAlert top="0" style="z-index: 1031" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
   </div>
 </template>
 
@@ -76,11 +85,14 @@
 import { moment } from '@/globals.js'
 import { ProcessService, HistoryService } from '@/services.js'
 import ProcessInstancesView from '@/components/process/ProcessInstancesView.vue'
+import ProcessDefinitionActionsGroup from '@/components/process/action-group/ProcessDefinitionActionsGroup.vue'
+import ProcessInstanceActionsGroup from '@/components/process/action-group/ProcessInstanceActionsGroup.vue'
 import ProcessDetailsSidebar from '@/components/process/ProcessDetailsSidebar.vue'
 import ProcessInstanceView from '@/components/process/ProcessInstanceView.vue'
 import ProcessInstanceDetailsSidebar from '@/components/process/ProcessInstanceDetailsSidebar.vue'
 import WarningBox from '@/components/common-components/WarningBox.vue'
-import { SidebarsFlow, TaskPopper, BWaitingBox } from '@cib/common-frontend'
+import SmallDisplay from '@/components/common-components/SmallDisplay.js'
+import { SidebarsFlow, TaskPopper, BWaitingBox, SuccessAlert } from '@cib/common-frontend'
 import { mapGetters, mapActions } from 'vuex'
 import { formatDate } from '@/utils/dates.js'
 import sidebarOpenPersistenceMixin from '@/mixins/sidebarOpenPersistenceMixin.js'
@@ -102,7 +114,9 @@ function getStringObjByKeys(keys, obj) { // TODO rewrite to use join()
 
 export default {
   name: 'ProcessDefinitionView',
-  components: { ProcessInstancesView, ProcessDetailsSidebar, ProcessInstanceView, ProcessInstanceDetailsSidebar, SidebarsFlow, TaskPopper, WarningBox, BWaitingBox },
+  // `smallDisplay` sets how the instance actions in the header are shown
+  extends: SmallDisplay,
+  components: { ProcessInstancesView, ProcessDefinitionActionsGroup, ProcessInstanceActionsGroup, ProcessDetailsSidebar, ProcessInstanceView, ProcessInstanceDetailsSidebar, SidebarsFlow, TaskPopper, WarningBox, BWaitingBox, SuccessAlert },
   mixins: [sidebarOpenPersistenceMixin],
   props: {
     processKey: { type: String, required: true },
@@ -458,6 +472,16 @@ export default {
       this.selectedInstance = null
       this.activityInstance = null
       this.activityInstanceHistory = null
+    },
+    // The open instance was suspended or activated: a runtime instance tells it by `suspended`, a history one by `state`
+    onInstanceStateChanged(state) {
+      if (!this.selectedInstance) return
+      this.selectedInstance = { ...this.selectedInstance, state, suspended: state === 'SUSPENDED' }
+    },
+    // The open instance was stopped: it is loaded again, now from history, with its activities
+    reloadInstance() {
+      this.clearInstance()
+      return this.syncWithRoute()
     },
     async onDeleteProcessDefinition({ processDefinition }) {
       // the key and tenant whose versions are shown when the deletion starts, and the instance, if any

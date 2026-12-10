@@ -268,7 +268,7 @@ export default {
       }
     },
     openModelerTooltip(resource) {
-      return this.isDmn(resource) ? this.$t('process.openModelerDmn') : this.$t('process.openModeler')
+      return this.isDmn(resource) ? this.$t('process.openModelerDmn') : this.$t('process.openModeler.title')
     },
     async getContent(resource) {
       this.diagramLoading = true

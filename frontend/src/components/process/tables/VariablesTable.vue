@@ -16,19 +16,13 @@
 -->
 <template>
   <div class="d-flex flex-column h-100">
-    <div v-if="hasAddVariableButton || hasDeepLinks || ProcessVariablesSearchBoxPlugin || (selectedActivityId || selectedScopeInstanceId)" class="bg-white d-flex w-100 flex-wrap">
-      <div v-if="ProcessVariablesSearchBoxPlugin" :class="(hasAddVariableButton || hasDeepLinks) ? 'col-10 p-2' : 'col-12 p-2'">
+    <div v-if="hasAddVariableButton || ProcessVariablesSearchBoxPlugin || (selectedActivityId || selectedScopeInstanceId)" class="bg-white d-flex w-100 flex-wrap">
+      <div v-if="ProcessVariablesSearchBoxPlugin" :class="hasAddVariableButton ? 'col-10 p-2' : 'col-12 p-2'">
         <component :is="ProcessVariablesSearchBoxPlugin"
           :query="filter"
           @change-query-object="changeFilter"
           :total-count="filteredVariables.length"
         ></component>
-      </div>
-      <div v-if="hasAddVariableButton || hasDeepLinks" :class="ProcessVariablesSearchBoxPlugin ? 'col-2 p-3' : 'p-3'">
-        <b-button v-if="hasAddVariableButton" class="border" size="sm" variant="light" @click="addNewVariable" :title="$t('process-instance.addVariable')">
-          <span class="mdi mdi-plus"></span> {{ $t('process-instance.addVariable') }}
-        </b-button>
-        <DeepLinkButtons v-if="hasDeepLinks" section="processInstance" :params="matchedDeepLinkParams" />
       </div>
       <div v-if="!ProcessVariablesSearchBoxPlugin && (selectedActivityId || selectedScopeInstanceId)" class="p-3">
         <RemovableBadge
@@ -37,6 +31,10 @@
           :label="$t('process-instance.variables.activityIdBadge.title', { activityId: selectedScopeName })"
           :tooltip="$t('process-instance.variables.activityIdBadge.tooltip', { activityId: selectedScopeName })"
         />
+      </div>
+
+      <div v-if="hasAddVariableButton" :class="['ms-auto d-flex align-items-center', ProcessVariablesSearchBoxPlugin ? 'col-2 p-3' : 'p-3']">
+        <ProcessInstanceVariablesActionsGroup :can-add-variable="hasAddVariableButton" @add-variable="addNewVariable()" />
       </div>
     </div>
     <div class="overflow-y-scroll bg-white container-fluid g-0 flex-grow-1">
@@ -170,18 +168,16 @@ import AddVariableModal from '@/components/process/modals/AddVariableModal.vue'
 import EditVariableModal from '@/components/process/modals/EditVariableModal.vue'
 import processesVariablesMixin from '@/components/process/mixins/processesVariablesMixin.js'
 import CellActionButton from '@/components/common-components/CellActionButton.vue'
-import DeepLinkButtons from '@/components/common-components/DeepLinkButtons.vue'
+import ProcessInstanceVariablesActionsGroup from '@/components/process/action-group/ProcessInstanceVariablesActionsGroup.vue'
 import copyToClipboardMixin from '@/mixins/copyToClipboardMixin.js'
 import { permissionsMixin } from '@/permissions.js'
 import { mapGetters, mapActions } from 'vuex'
 import variableUtils from '@/components/process/mixins/variableUtils'
-import { hasDeepLinks } from '@/utils/deepLinks.js'
 
 export default {
   name: 'VariablesTable',
-  components: { FlowTable, TaskPopper, AddVariableModal, DeleteVariableModal, EditVariableModal, SuccessAlert, BWaitingBox, CopyableActionButton, DeepLinkButtons, CellActionButton, RemovableBadge },
+  components: { FlowTable, TaskPopper, AddVariableModal, DeleteVariableModal, EditVariableModal, SuccessAlert, BWaitingBox, CopyableActionButton, CellActionButton, RemovableBadge, ProcessInstanceVariablesActionsGroup },
   mixins: [ processesVariablesMixin, copyToClipboardMixin, permissionsMixin ],
-  inject: ['currentLanguage'],
   data: function() {
     return {
       filteredVariables: [],
@@ -260,24 +256,6 @@ export default {
       return stateCheck && permissionCheck
     },
 
-    hasDeepLinks() {
-      return hasDeepLinks(this.$root.config, 'processInstance', 'button')
-    },
-    matchedDeepLinkParams() {
-      return {
-        processInstanceId: this.selectedInstance?.id,
-        processInstanceTenantId: this.selectedInstance?.tenantId,
-        businessKey: this.selectedInstance?.businessKey,
-
-        processDefinitionId: this.process?.id,
-        processDefinitionKey: this.process?.key,
-        processDefinitionVersion: this.process?.version,
-        processDefinitionVersionTag: this.process?.versionTag,
-        processDefinitionTenantId: this.process?.tenantId,
-
-        lang: this.currentLanguage()
-      }
-    },
   },
   methods: {
     ...mapActions(['setHighlightedElement', 'selectActivity', 'clearActivitySelection']),

@@ -72,18 +72,13 @@
       </template>
 
       <template v-slot:cell(actions)="table">
-        <div class="d-flex">
-          <CellActionButton v-if="hasSuspendInstanceButton(table.item)" @click="confirmSuspend(table.item)"
-          icon="mdi-pause-circle-outline" :title="$t('process.suspendInstance')"></CellActionButton>
-          <CellActionButton v-else-if="hasActivateInstanceButton(table.item)" @click="confirmActivate(table.item)"
-          icon="mdi-play-circle-outline" :title="$t('process.activateInstance')"></CellActionButton>
-          <CellActionButton :to="selectInstanceRoute(table.item)" icon="mdi-eye-outline" :title="$t('process.showInstance')"></CellActionButton>
-          <CellActionButton v-if="hasStopInstanceButton(table.item)"
-          @click="confirmStopInstance(table.item)"
-          icon="mdi-stop-circle-outline" :title="$t('process.stopInstance')"></CellActionButton>
-          <CellActionButton v-else-if="['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_TERMINATED'].includes(table.item.state) && hasDeleteHistoryProcessInstancePermission"
-          @click="confirmDeleteHistoryInstance(table.item)"
-          icon="mdi-delete-outline" :title="$t('process.deleteHistoryInstance')"></CellActionButton>
+        <!-- the row opens the instance on a click: the clicks on the actions stay here -->
+        <div @click.stop>
+          <ProcessInstanceActionsGroup :instance="table.item" :process="process"
+            :has-view-action="true"
+            :small-display="smallDisplay"
+            @state-changed="onStateChanged(table.item, $event)"
+            @instance-stopped="onInstanceRemoved()" @instance-deleted="onInstanceRemoved()" />
         </div>
       </template>
     </FlowTable>
@@ -93,27 +88,26 @@
     <div v-else-if="instances.length === 0">
       <p class="text-center p-4">{{ $t('process-instance.noResults') }}</p>
     </div>
-    <ConfirmActionOnProcessInstanceModal ref="confirm"></ConfirmActionOnProcessInstanceModal>
-    <SuccessAlert top="0"  ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
+    <SuccessAlert top="0" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
     <SuccessAlert ref="messageCopy"> {{ $t('process.copySuccess') }} </SuccessAlert>
   </div>
 </template>
 
 <script>
-import { ProcessService, HistoryService } from '@/services.js'
-import { permissionsMixin } from '@/permissions.js'
 import copyToClipboardMixin from '@/mixins/copyToClipboardMixin.js'
 import { CopyableActionButton, FlowTable, SuccessAlert, BWaitingBox } from '@cib/common-frontend'
 import { formatDate, formatDateForTooltips } from '@/utils/dates.js'
-import ConfirmActionOnProcessInstanceModal from '@/components/process/modals/ConfirmActionOnProcessInstanceModal.vue'
 import { mapGetters, mapActions } from 'vuex'
-import CellActionButton from '@/components/common-components/CellActionButton.vue'
+import ProcessInstanceActionsGroup from '@/components/process/action-group/ProcessInstanceActionsGroup.vue'
+import SmallDisplay from '@/components/common-components/SmallDisplay.js'
 
 export default {
   name: 'InstancesTable',
-  components: { FlowTable, SuccessAlert, ConfirmActionOnProcessInstanceModal, BWaitingBox, CopyableActionButton, CellActionButton },
+  // `smallDisplay` puts all row actions into the three-dots menu
+  extends: SmallDisplay,
+  components: { FlowTable, SuccessAlert, BWaitingBox, CopyableActionButton, ProcessInstanceActionsGroup },
   emits: ['instance-deleted', 'filter-instances','load-statistics'],
-  mixins: [copyToClipboardMixin, permissionsMixin],
+  mixins: [copyToClipboardMixin],
   props: {
     process: Object,
     sortDesc: Boolean,
@@ -129,9 +123,6 @@ export default {
     ...mapGetters('instances', ['instances']),
     canLoadMore() {
       return this.hasMoreData && !this.loading
-    },
-    hasDeleteHistoryProcessInstancePermission() {
-      return this.canDeleteHistoryProcessInstance(this.process)
     },
   },
   data() {
@@ -266,80 +257,18 @@ export default {
     selectInstance: function(instance) {
       this.$router.push(this.selectInstanceRoute(instance))
     },
-    // "Stop Instance" button
-    hasStopInstanceButton: function(instance) {
-      return ['ACTIVE', 'SUSPENDED'].includes(instance.state) &&
-        this.canDeleteRuntimeProcessInstance(instance.id, instance.processDefinitionKey)
+    // Suspended or activated in its row. The success alert of every row action is the table's, as
+    // ProcessInstanceActionsGroup leaves it to its parent.
+    onStateChanged(instance, state) {
+      instance.state = state
+      this.$refs.success.show()
     },
-    confirmStopInstance: function(instance) {
-      this.$refs.confirm.show({
-        ok: this.stopInstance,
-        instance: instance,
-        message: this.$t('process-instance.confirm.stopInstance')
-      })
-    },
-    stopInstance: function(instance) {
-      ProcessService.stopInstance(instance.id).then(() => {
-        this.$emit('instance-deleted')
-        this.resetPagination()
-        this.loadInstancesData() // Refresh local data
-        this.$refs.success.show()
-      })
-    },
-    // "Delete History Instance" button
-    confirmDeleteHistoryInstance: function(instance) {
-      this.$refs.confirm.show({
-        ok: this.deleteHistoryInstance,
-        instance: instance,
-        message: this.$t('process-instance.confirm.deleteHistoryInstance'),
-        okTitle: this.$t('confirm.delete'),
-      })
-    },
-    deleteHistoryInstance: function(instance) {
-      HistoryService.deleteProcessInstanceFromHistory(instance.id).then(() => {
-        this.$emit('instance-deleted')
-        this.resetPagination()
-        this.loadInstancesData() // Refresh local data
-        this.$refs.success.show()
-      })
-    },
-    // "Suspend" button
-    hasSuspendInstanceButton: function(instance) {
-      return instance.state === 'ACTIVE' &&
-        this.canSuspendProcessInstance(instance.id, instance.processDefinitionKey)
-    },
-    confirmSuspend: function(instance) {
-      this.$refs.confirm.show({
-        ok: this.suspendInstance,
-        instance: instance,
-        message: this.$t('process-instance.confirm.suspend'),
-        okTitle: this.$t('process-instance.jobDefinitions.suspend'),
-      })
-    },
-    suspendInstance: function(instance) {
-      ProcessService.suspendInstance(instance.id, true).then(() => {
-        instance.state = 'SUSPENDED'
-        this.$refs.success.show()
-      })
-    },
-    // "Activate" button
-    hasActivateInstanceButton: function(instance) {
-      return instance.state === 'SUSPENDED' &&
-        this.canSuspendProcessInstance(instance.id, instance.processDefinitionKey)
-    },
-    confirmActivate: function(instance) {
-      this.$refs.confirm.show({
-        ok: this.activateInstance,
-        instance:instance,
-        message: this.$t('process-instance.confirm.activate'),
-        okTitle: this.$t('process-instance.jobDefinitions.activate'),
-      })
-    },
-    activateInstance: function(instance) {
-      ProcessService.suspendInstance(instance.id, false).then(() => {
-        instance.state = 'ACTIVE'
-        this.$refs.success.show()
-      })
+    // Stopped or its history deleted in its row: the list and the statistics are loaded again
+    onInstanceRemoved() {
+      this.$emit('instance-deleted')
+      this.resetPagination()
+      this.loadInstancesData()
+      this.$refs.success.show()
     },
     getIconState: function(state) {
       switch(state) {

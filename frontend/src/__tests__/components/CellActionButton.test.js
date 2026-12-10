@@ -35,6 +35,16 @@ describe('CellActionButton', () => {
     expect(button.find('.mdi.mdi-18px.mdi-link').exists()).toBe(true)
   })
 
+  // A comment before the root would make the template a fragment in development
+  it.each([
+    ['a button', {}, 'BUTTON'],
+    ['a router link', { to: '/seven/auth/processes' }, 'A'],
+    ['a link', { href: 'https://example.org' }, 'A']
+  ])('has a single root element as %s', (_, props, tagName) => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Open', icon: 'mdi-eye', ...props } })
+    expect(wrapper.element.tagName).toBe(tagName)
+  })
+
   it('renders slot content without an icon', () => {
     wrapper = mountWithDefaults(CellActionButton, { props: { title: 'More' }, slots: { default: 'Load more' } })
     expect(wrapper.find('.mdi').exists()).toBe(false)
@@ -57,6 +67,25 @@ describe('CellActionButton', () => {
     expect(parentClicks).toBe(0)
   })
 
+  // A button without a type submits the form it sits in, as the delete button of AdvancedSearchModal does
+  it('does not submit a form it sits in', async () => {
+    let submits = 0
+    wrapper = mountWithDefaults({
+      components: { CellActionButton },
+      template: '<form @submit.prevent="onSubmit"><CellActionButton title="Delete" icon="mdi-delete-outline"/></form>',
+      methods: { onSubmit() { submits++ } }
+    }, { attachTo: document.body })
+    const button = wrapper.find('button')
+    expect(button.attributes('type')).toBe('button')
+    button.element.click()
+    expect(submits).toBe(0)
+  })
+
+  it('keeps a type passed by the parent', () => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Search' }, attrs: { type: 'submit' } })
+    expect(wrapper.find('button').attributes('type')).toBe('submit')
+  })
+
   it('passes attributes such as disabled and extra classes to the button', () => {
     wrapper = mountWithDefaults(CellActionButton, {
       props: { title: 'Search', icon: 'mdi-magnify' },
@@ -73,6 +102,58 @@ describe('CellActionButton', () => {
     expect(link.classes()).toContain('hovered-link')
     expect(link.attributes('title')).toBe('Open')
     expect(wrapper.find('button').exists()).toBe(false)
+  })
+
+  it('renders a link with href, and rel for a new window', () => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Docs', icon: 'mdi-book', href: 'https://example.org', target: '_blank' } })
+    const link = wrapper.find('a')
+    expect(link.attributes()).toMatchObject({ href: 'https://example.org', target: '_blank', rel: 'noopener noreferrer', title: 'Docs' })
+    expect(link.classes()).toContain('hovered-link')
+  })
+
+  it('has no rel for a link in the same window', () => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Docs', href: 'https://example.org' } })
+    expect(wrapper.find('a').attributes('rel')).toBeUndefined()
+    expect(wrapper.find('a').attributes('target')).toBeUndefined()
+  })
+
+  it.each([
+    ['a route', { to: '/seven/auth/processes' }],
+    ['a URL', { href: 'https://example.org' }]
+  ])('renders a disabled button instead of a link to %s', (_, props) => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Open', disabled: true, ...props } })
+    expect(wrapper.find('a').exists()).toBe(false)
+    expect(wrapper.find('button').attributes('disabled')).toBeDefined()
+  })
+
+  it('renders a light button with text in the light variant, the icon spaced from the text', () => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Edit', icon: 'mdi-pencil', variant: 'light' }, slots: { default: 'Edit' } })
+    const button = wrapper.find('button')
+    expect(button.classes()).toEqual(expect.arrayContaining(['btn', 'btn-sm', 'btn-light', 'd-inline-flex', 'align-items-center']))
+    expect(button.classes()).not.toContain('hovered-button')
+    expect(button.find('.mdi-pencil').classes()).toContain('me-1')
+  })
+
+  it('renders a light router link in the light variant', () => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Open', to: '/seven/auth/processes', variant: 'light' } })
+    expect(wrapper.find('a').classes()).toEqual(expect.arrayContaining(['btn', 'btn-sm', 'btn-light']))
+  })
+
+  it('does not space an icon without text', () => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Edit', icon: 'mdi-pencil' } })
+    expect(wrapper.find('.mdi-pencil').classes()).not.toContain('me-1')
+  })
+
+  it('uses the class of another icon font as it is, and hides the icon from screen readers', () => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Migrate', icon: 'icon-migration' } })
+    const icon = wrapper.find('.icon-migration')
+    expect(icon.classes()).not.toContain('mdi')
+    expect(icon.attributes('aria-hidden')).toBe('true')
+  })
+
+  it('names the button with aria-label', () => {
+    wrapper = mountWithDefaults(CellActionButton, { props: { title: 'Edit the user', icon: 'mdi-pencil', ariaLabel: 'Edit' } })
+    expect(wrapper.find('button').attributes('aria-label')).toBe('Edit')
   })
 
   it('does not emit click for a router link', async () => {

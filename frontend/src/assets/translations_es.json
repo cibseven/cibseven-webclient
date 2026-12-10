@@ -104,12 +104,21 @@
 		"start": "Iniciar",
 		"showProcess": "Mostrar proceso",
 		"showInstance": "Mostrar instancia",
-		"downloadBpmn": "Descargar fichero BPMN",
-		"openModeler": "Abrir fichero BPMN en el Modeler",
+		"downloadBpmn": {
+			"title": "Descargar fichero BPMN",
+			"tooltip": "Descargar el fichero BPMN de la definición del proceso"
+		},
+		"openModeler": {
+			"title": "Abrir fichero BPMN en el Modeler",
+			"tooltip": "Abrir el fichero BPMN de la definición del proceso en el Modeler"
+		},
 		"openModelerDmn": "Abrir fichero DMN en el Modeler",
 		"showManagement": "Gestión del proceso",
 		"showHistory": "Historial",
-		"showDeployment": "Ver despliegue",
+		"showDeployment": {
+			"title": "Ver despliegue",
+			"tooltip": "Ver el despliegue de la definición del proceso"
+		},
 		"organizeDeployment": "Organizar despliegues",
 		"tasks": "tareas",
 		"processCheck": "Proceso iniciado - Compruebe sus {tasks}",
@@ -182,12 +191,30 @@
 		"runningInstances": "Instancias",
 		"instances": "Instancias",
 		"statistics": "Estadísticas",		
-		"suspendInstance": "Detener la instancia del proceso",
-		"stopInstance": "Detener instancia del proceso",
-		"deleteHistoryInstance": "Eliminar instancia del histórico",
-		"suspendProcess": "Detener el proceso",
-		"activateProcess": "Activar el proceso",
-		"activateInstance": "Activar la instancia del proceso",
+		"suspendInstance": {
+			"title": "Suspender",
+			"tooltip": "Suspender la instancia del proceso hasta que se active de nuevo"
+		},
+		"stopInstance": {
+			"title": "Detener",
+			"tooltip": "Detener la instancia del proceso en ejecución; su historial se conserva"
+		},
+		"deleteHistoryInstance": {
+			"title": "Eliminar",
+			"tooltip": "Eliminar el historial de la instancia finalizada del proceso"
+		},
+		"suspendProcess": {
+			"title": "Detener",
+			"tooltip": "Detener la definición del proceso y todas las instancias en ejecución"
+		},
+		"activateProcess": {
+			"title": "Activar",
+			"tooltip": "Activar la definición del proceso y todas sus instancias suspendidas"
+		},
+		"activateInstance": {
+			"title": "Activar",
+			"tooltip": "Activar la instancia suspendida del proceso para que continúe"
+		},
 		"copySuccess": "Valor seleccionado copiado",
 		"refreshVersions": "Actualizar el historial de versions",
 		"loadAllStatistics": "Cargar todas las estadísticas de instancias",
@@ -1453,5 +1480,14 @@
 		"validation": "Introduzca un número válido entre {min} y {max}",
 		"engineDefaultHint": "Valor predeterminado de este motor.",
 		"enforcedHint": "Este motor requiere un tiempo de vida del historial explícito; \"ilimitado\" no está disponible."
+	},
+	"actionsGroup": {
+		"actions": "Acciones",
+		"tooltip": {
+			"process-definition": "Acciones para la definición del proceso",
+			"process-instances": "Acciones para las instancias del proceso",
+			"process-instance": "Acciones para la instancia del proceso",
+			"process-variables": "Acciones para las variables del proceso"
+		}
 	}
 }

@@ -91,7 +91,7 @@ describe('ResourcesNavBar.vue', () => {
     // `t:t:<key>` instead of `t:<key>`.
     it('translates the bpmn-specific key for a bpmn resource', () => {
       const vm = context({ $t: vi.fn(key => `t:${key}`) })
-      expect(vm.openModelerTooltip({ name: 'invoice.bpmn' })).toBe('t:process.openModeler')
+      expect(vm.openModelerTooltip({ name: 'invoice.bpmn' })).toBe('t:process.openModeler.title')
     })
 
     it('translates the dmn-specific key for a dmn resource', () => {
@@ -124,7 +124,7 @@ describe('ResourcesNavBar.vue', () => {
       const wrapper = createWrapper()
       await flushPromises()
 
-      const bpmnButton = wrapper.find('[title="process.openModeler"]')
+      const bpmnButton = wrapper.find('[title="process.openModeler.title"]')
       const dmnButton = wrapper.find('[title="process.openModelerDmn"]')
       expect(bpmnButton.exists()).toBe(true)
       expect(dmnButton.exists()).toBe(true)
@@ -142,7 +142,7 @@ describe('ResourcesNavBar.vue', () => {
       const wrapper = createWrapper({ authorizationEnabled: true, permissions: { modeler: undefined } })
       await flushPromises()
 
-      expect(wrapper.find('[title="process.openModeler"]').exists()).toBe(false)
+      expect(wrapper.find('[title="process.openModeler.title"]').exists()).toBe(false)
       expect(wrapper.find('[title="process.openModelerDmn"]').exists()).toBe(false)
     })
   })

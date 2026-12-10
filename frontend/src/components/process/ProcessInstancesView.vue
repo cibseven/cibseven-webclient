@@ -79,59 +79,49 @@
         ]"
       >
         <template v-if="isInstancesView">
-          <div ref="filterTable" class="d-flex w-100">
+          <div ref="filterTable" class="d-flex w-100 m-0 p-0">
 
-            <div v-if="ProcessInstancesSearchBoxPlugin" class="col-10 p-2">
-              <component :is="ProcessInstancesSearchBoxPlugin"
-                :query="computedFilter"
-                @change-query-object="changeFilter"
-              ></component>
-            </div>
-            <template v-else>
-              <div class="col-4 p-3">
-                <div class="d-flex align-items-center">
-                  <SearchInput input-id="process-instances-search" size="sm" @update:model-value="value => onInput(value.trim())"/>
-                  <b-button size="sm" variant="light" @click="$refs.sortModal.show()" class="ms-1 border"><span class="mdi mdi-sort" style="line-height: initial"></span></b-button>
-                  <b-form-checkbox
-                    v-model="unfinishedFilter"
-                    class="ms-2 d-flex align-items-center"
-                    switch
-                    :title="$t('process-instance.onlyUnfinished.tooltip')"
-                  >
-                  {{ $t('process-instance.onlyUnfinished.title') }}
-                  </b-form-checkbox>
-                </div>
+            <div v-if="ProcessInstancesSearchBoxPlugin" class="col-12 p-2 d-flex align-items-start">
+              <div class="flex-grow-1" style="min-width: 0">
+                <component :is="ProcessInstancesSearchBoxPlugin"
+                  :query="computedFilter"
+                  @change-query-object="changeFilter"
+                ></component>
               </div>
-              <div v-if="selectedActivityId" class="col-3 p-3">
-                <RemovableBadge
-                  @on-remove="removeSelectedActivityBadge"
-                  :tooltip-remove="$t('process.activityIdBadge.remove')"
-                  :label="$t('process.activityIdBadge.title.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"
-                  :tooltip="$t('process.activityIdBadge.tooltip.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"/>
-              </div>
-            </template>
-
-            <div :class="[ProcessInstancesSearchBoxPlugin ? 'col-2' : ( selectedActivityId ? 'col-5' : 'col-8'), 'p-3', 'text-end']">
-              <div>
-                <b-button v-if="process.suspended === 'false'" size="sm" variant="light" @click="confirmSuspend" :title="$t('process.suspendProcess')">
-                  <span class="mdi mdi-pause-circle-outline"></span> {{ collapseButtons ? '': $t('process.suspendProcess') }}
-                </b-button>
-                <b-button v-else size="sm" variant="light" @click="confirmActivate" :title="$t('process.activateProcess')">
-                  <span class="mdi mdi-play-circle-outline"></span> {{ collapseButtons  ? '': $t('process.activateProcess') }}
-                </b-button>
-                <b-button size="sm" variant="light" @click="downloadBpmn()" :title="$t('process.downloadBpmn')">
-                  <span class="mdi mdi-download"></span> {{ collapseButtons  ? '': $t('process.downloadBpmn') }}
-                </b-button>
-                <b-button v-if="permissionsModeler" size="sm" variant="light" @click="openModeler()" :title="$t('process.openModeler')">
-                  <span class="mdi mdi-pencil-outline"></span> {{ collapseButtons  ? '': $t('process.openModeler') }}
-                </b-button>
-                <b-button size="sm" variant="light" @click="viewDeployment()" :title="$t('process.showDeployment')">
-                  <span class="mdi mdi-file-eye-outline"></span> {{ collapseButtons  ? '': $t('process.showDeployment') }}
-                </b-button>
-                <component :is="ProcessActionsPlugin" v-if="ProcessActionsPlugin" :process="process" :collapseButtons="collapseButtons"></component>
-                <DeepLinkButtons section="processDefinition" :collapseButtons="collapseButtons" :params="matchedDeepLinkParams" />
+              <div class="flex-shrink-0 ms-2">
+                <ProcessDefinitionInstancesActionsGroup
+                  :has-instances="hasInstances"
+                  @export-instances="$emit('export-instances')" />
               </div>
             </div>
+            <div v-else class="col-12 p-3 d-flex align-items-center gap-3">
+              <div class="flex-grow-1 d-flex align-items-center" style="min-width: 0">
+                <SearchInput input-id="process-instances-search" size="sm" @update:model-value="value => onInput(value.trim())"/>
+                <b-button size="sm" variant="light" @click="$refs.sortModal.show()" class="ms-1 border"><span class="mdi mdi-sort" style="line-height: initial"></span></b-button>
+              </div>
+
+              <b-form-checkbox
+                v-model="unfinishedFilter"
+                class="flex-shrink-0 text-nowrap d-flex align-items-center"
+                switch
+                :title="$t('process-instance.onlyUnfinished.tooltip')"
+              >
+              {{ $t('process-instance.onlyUnfinished.title') }}
+              </b-form-checkbox>
+
+              <RemovableBadge v-if="selectedActivityId"
+                @on-remove="removeSelectedActivityBadge"
+                :tooltip-remove="$t('process.activityIdBadge.remove')"
+                :label="$t('process.activityIdBadge.title.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"
+                :tooltip="$t('process.activityIdBadge.tooltip.' + selectedActivityInstancesListMode, { activityId: selectedActivityId })"/>
+
+              <div class="flex-shrink-0">
+                <ProcessDefinitionInstancesActionsGroup
+                  :has-instances="hasInstances"
+                  @export-instances="$emit('export-instances')" />
+              </div>
+            </div>
+
           </div>
           <InstancesTable ref="instancesTable"
             :scrollable-area="$refs.rContent"
@@ -161,29 +151,13 @@
       </div>
     </div>
 
-    <ConfirmDialog ref="confirmActivate" @ok="activateProcess" :ok-title="$t('process-instance.jobDefinitions.activate')">
-      <p>{{ $t('process.confirm.activate') }}</p>
-      <p>{{ $t('process.name') }}: <strong>{{ process?.name }}</strong><br>
-        {{ $t('process-instance.details.version') }}: <strong>{{ process?.version }}</strong>
-      </p>
-    </ConfirmDialog>
-    <ConfirmDialog ref="confirmSuspend" @ok="suspendProcess" :ok-title="$t('process-instance.jobDefinitions.suspend')">
-      <p>{{ $t('process.confirm.suspend') }}</p>
-      <p>{{ $t('process.name') }}: <strong>{{ process?.name }}</strong><br>
-        {{ $t('process-instance.details.version') }}: <strong>{{ process?.version }}</strong>
-      </p>
-    </ConfirmDialog>
-
     <SuccessAlert ref="messageCopy"> {{ $t('process.copySuccess') }} </SuccessAlert>
-    <SuccessAlert top="0" style="z-index: 1031" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
     <MultisortModal ref="sortModal" :sortKeys="['businessKey', 'startTime', 'endTime', 'instanceId']" :prefix="'process.'" @apply-sorting="applySorting"></MultisortModal>
   </div>
 </template>
 
 <script>
-import { ProcessService, getServicesBasePath } from '@/services.js'
-import { permissionsMixin } from '@/permissions.js'
-import navigationPermissionsMixin from '@/mixins/navigationPermissionsMixin.js'
+import { ProcessService } from '@/services.js'
 import BpmnViewer from '@/components/process/BpmnViewer.vue'
 import InstancesTable from '@/components/process/tables/InstancesTable.vue'
 import JobDefinitionsTable from '@/components/process/tables/JobDefinitionsTable.vue'
@@ -196,26 +170,26 @@ import tabUrlMixin from '@/components/process/mixins/tabUrlMixin.js'
 import bpmnViewportPersistenceMixin from '@/components/process/mixins/bpmnViewportPersistenceMixin.js'
 import viewerFrameSizePersistenceMixin from '@/components/process/mixins/viewerFrameSizePersistenceMixin.js'
 import { debounce } from '@/utils/debounce.js'
-import { SuccessAlert, ConfirmDialog, BWaitingBox } from '@cib/common-frontend'
+import { SuccessAlert, BWaitingBox } from '@cib/common-frontend'
 import ProcessInstancesTabs, { RESERVED_TAB_IDS } from '@/components/process/ProcessInstancesTabs.vue'
 import ScrollableTabsContainer from '@/components/common-components/ScrollableTabsContainer.vue'
 import ViewerFrame from '@/components/common-components/ViewerFrame.vue'
 import RemovableBadge from '@/components/common-components/RemovableBadge.vue'
 import DeepLinkFrame from '@/components/common-components/DeepLinkFrame.vue'
 import PluginSlot from '@/components/common/PluginSlot.vue'
-import DeepLinkButtons from '@/components/common-components/DeepLinkButtons.vue'
-import { getDeepLinkEntries } from '@/utils/deepLinks.js'
+import ProcessDefinitionInstancesActionsGroup from '@/components/process/action-group/ProcessDefinitionInstancesActionsGroup.vue'
+import { getDeepLinkEntries, processDefinitionDeepLinkParams } from '@/utils/deepLinks.js'
 import { mapGetters, mapActions } from 'vuex'
 import SearchInput from '@/components/common-components/SearchInput.vue'
 
 export default {
   name: 'ProcessInstancesView',
   components: { InstancesTable, JobDefinitionsTable, BpmnViewer, MultisortModal,
-     SuccessAlert, ConfirmDialog, BWaitingBox, IncidentsTable, CalledProcessDefinitionsTable,
-     ProcessInstancesTabs, ScrollableTabsContainer, ViewerFrame, RemovableBadge, DeepLinkFrame, DeepLinkButtons, PluginSlot, SearchInput },
+     SuccessAlert, BWaitingBox, IncidentsTable, CalledProcessDefinitionsTable,
+     ProcessInstancesTabs, ScrollableTabsContainer, ViewerFrame, RemovableBadge, DeepLinkFrame, ProcessDefinitionInstancesActionsGroup, PluginSlot, SearchInput },
   inject: ['loadProcesses', 'currentLanguage'],
-  mixins: [permissionsMixin, navigationPermissionsMixin, resizerMixin, copyToClipboardMixin, tabUrlMixin, bpmnViewportPersistenceMixin, viewerFrameSizePersistenceMixin],
-  emits: ['task-selected', 'filter-instances', 'instance-deleted'],
+  mixins: [resizerMixin, copyToClipboardMixin, tabUrlMixin, bpmnViewportPersistenceMixin, viewerFrameSizePersistenceMixin],
+  emits: ['task-selected', 'filter-instances', 'instance-deleted', 'export-instances'],
   props: {
     process: Object,
     activityInstance: Object,
@@ -343,11 +317,6 @@ export default {
     runtimeActivityId() {
       return this.isUnfiltered ? this.selectedActivityId : null
     },
-    ProcessActionsPlugin: function() {
-      return this.$options.components && this.$options.components.ProcessActionsPlugin
-        ? this.$options.components.ProcessActionsPlugin
-        : null
-    },
     ProcessInstancesTabsContentPlugin: function() {
       return this.$options.components && this.$options.components.ProcessInstancesTabsContentPlugin
         ? this.$options.components.ProcessInstancesTabsContentPlugin
@@ -369,15 +338,7 @@ export default {
         .find(entry => entry.id === this.activeTab)
     },
     matchedDeepLinkParams() {
-      return {
-        processDefinitionId: this.process?.id,
-        processDefinitionKey: this.process?.key,
-        processDefinitionVersion: this.process?.version,
-        processDefinitionVersionTag: this.process?.versionTag,
-        processDefinitionTenantId: this.process?.tenantId,        
-
-        lang: this.currentLanguage()
-      }
+      return processDefinitionDeepLinkParams(this.process, this.currentLanguage())
     },
     processName: function() {
       return this.process.name !== null ? this.process.name : this.process.key
@@ -387,8 +348,8 @@ export default {
     },
     ...mapGetters(['selectedActivityId', 'selectedActivityInstancesListMode']),
     ...mapGetters('instances', ['instances']),
-    collapseButtons: function() {
-      return !!(this.ProcessInstancesSearchBoxPlugin || this.selectedActivityId)
+    hasInstances: function() {
+      return this.instances?.length > 0
     },
   },
   methods: {
@@ -412,49 +373,13 @@ export default {
     selectTask: function(event) {
       this.$emit('task-selected', event);
     },
-    viewDeployment: function() {
-      this.$router.push('/seven/auth/deployments/' + this.process.deploymentId)
-    },
-    downloadBpmn: function() {
-      const filename = this.process.resource.substr(this.process.resource.lastIndexOf('/') + 1, this.process.resource.lenght)
-      window.location.href = getServicesBasePath() + '/process/' + this.process.id + '/data?filename=' + filename +
-        '&token=' + this.$root.user.authToken
-    },
-    
-    openModeler: function() {
-      this.$router.push({ name: 'modeler', query: { processId: this.process.id, type: 'bpmn' } })
-    },
     refreshDiagram: function() {
       this.$refs.diagram.cleanDiagramState()
       this.$refs.diagram.drawDiagramState()
     },
-    // "Suspend process definition" button
-    confirmSuspend: function() {
-      this.$refs.confirmSuspend.show()
-    },
-    suspendProcess: function() {
-      ProcessService.suspendProcess(this.process.id, true, true).then(() => {
-        this.$store.dispatch('setSuspended', { process: this.process, suspended: 'true' })
-        // Refresh instances table to reflect the state change
-        if (this.$refs.instancesTable) {
-          this.$refs.instancesTable.loadInstancesData()
-        }
-        this.$refs.success.show()
-      })
-    },
-    // "Activate process definition" button
-    confirmActivate: function() {
-      this.$refs.confirmActivate.show()
-    },
-    activateProcess: function() {
-      ProcessService.suspendProcess(this.process.id, false, true).then(() => {
-        this.$store.dispatch('setSuspended', { process: this.process, suspended: 'false' })
-        // Refresh instances table to reflect the state change
-        if (this.$refs.instancesTable) {
-          this.$refs.instancesTable.loadInstancesData()
-        }
-        this.$refs.success.show()
-      })
+    // The definition was suspended or activated, together with its instances
+    refreshInstances: function() {
+      this.$refs.instancesTable?.loadInstancesData()
     },
     handleScroll: function(el) {
       if (this.isInstancesView) this.handleScrollProcesses(el)
