@@ -7,6 +7,18 @@
     // robust way to fully disable it. Remove this entry to re-enable the dashboard.
     // ":disableDependencyDashboard"
   ],
+  // Renovate runs in the DevOps runner (devops/renovate/renovate-runner, job renovate:github),
+  // which picks up every repository in the cibseven organisation with the GitHub topic
+  // "cib-renovate". PRs are never merged automatically: every update is reviewed and merged by
+  // a person.
+  "automerge": false,
+  // Every PR title and commit carries the Jira key, e.g.
+  // "fix(deps): update dependency org.postgresql:postgresql to v42.7.15 (CIB7-1614)".
+  // commitMessageLowerCase "never" keeps the key upper case; commitMessageAction "update"
+  // keeps the lower-case verb of the semantic commit.
+  "commitMessageSuffix": "(CIB7-1614)",
+  "commitMessageLowerCase": "never",
+  "commitMessageAction": "update",
   "branchPrefix": "renovate/",
   "addLabels": [
     "dependencies"
@@ -23,6 +35,23 @@
   "ignorePaths": [
     "**/qa/**"
   ],
+  // The Jib base image is a Maven property (image.tomcat-11-base in pom.xml, image.tomcat-10-base
+  // on older lines), which no built-in manager reads. This regex manager extracts it as a Docker
+  // dependency with tag and, if present, digest. The image lives in the private Harbor project
+  // dev; the DevOps runner provides the Harbor credentials.
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Tomcat base image for Jib in pom.xml",
+      "managerFilePatterns": [
+        "/(^|/)pom\\.xml$/"
+      ],
+      "matchStrings": [
+        "<image\\.tomcat-\\d+-base>(?<depName>[^:<]+):(?<currentValue>[^@<]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?</image\\.tomcat-\\d+-base>"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
   "vulnerabilityAlerts": {
     "enabled": false
   },
@@ -31,7 +60,6 @@
   "lockFileMaintenance": {
     "enabled": false,
     "addLabels": [
-      "automerge",
       "ci:e2e",
       "ci:rest-api"
     ],
@@ -66,18 +94,17 @@
         "/^com.h2database/",
         "/^com.mysql/",
         "/^org.jboss.resteasy/",
-        "/^org.apache.groovy/"
+        "/^org.apache.groovy/",
+        "/^com.google.guava/"
       ],
       "enabled": true
     },
-    // Add labels to eligible patch PRs; the automerge label is consumed by the auto-merge workflow.
     {
       "matchUpdateTypes": [
         "patch"
       ],
       "addLabels": [
-        "ci:default-build",
-        "automerge"
+        "ci:default-build"
       ]
     },
     {
@@ -99,8 +126,20 @@
       ],
       "enabled": true,
       "addLabels": [
-        "ci:default-build",
-        "automerge"
+        "ci:default-build"
+      ]
+    },
+    // Tomcat base image (see customManagers): new tags and new digests of the same tag.
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "harbor.cib.de/dev/tomcat-*-base"
+      ],
+      "enabled": true,
+      "addLabels": [
+        "ci:default-build"
       ]
     }
   ]
