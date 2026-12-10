@@ -180,6 +180,28 @@ describe('ProcessDefinitionActionsGroup.vue', () => {
     })
   })
 
+  // A wrapping component (EE's ProcessDefinitionActionsGroupEE) adds its actions and what they need
+  it('adds the extra actions of a wrapping component after the CE ones and the deep links', () => {
+    const config = { deepLinks: { processDefinition: [{ id: 'report', type: 'button', url: 'https://example.org/report' }] } }
+    const extra = { key: 'correlate', title: 'Correlate', action: vi.fn() }
+    const wrapper = createWrapper({ config, props: { extraActions: [extra] } })
+    expect(keys(wrapper)).toEqual(['suspend', 'activate', 'downloadBpmn', 'openModeler', 'showDeployment', 'deepLink-report', 'correlate'])
+    expect(find(wrapper, 'correlate')).toEqual(extra)
+  })
+
+  it('renders the default slot, for what the extra actions need', () => {
+    const wrapper = mount(ProcessDefinitionActionsGroup, {
+      props: { process: PROCESS },
+      slots: { default: '<div class="extra-dialog"></div>' },
+      global: {
+        mocks: { $t: key => key, config: {}, user: { id: 'demo' } },
+        provide: { currentLanguage: () => 'en' },
+        stubs: { ConfirmDialog, SuccessAlert, ActionsGroup: true }
+      }
+    })
+    expect(wrapper.find('.extra-dialog').exists()).toBe(true)
+  })
+
   // With the real ActionsGroup: nothing is pinned, so all actions are in the menu
   it('pins the state action as a button and renders the other actions in the menu', () => {
     const router = createRouter({ history: createWebHashHistory(), routes: [

@@ -33,6 +33,8 @@
       </p>
     </ConfirmDialog>
     <SuccessAlert top="0" style="z-index: 1031" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
+    <!-- what the extra actions of a wrapping component need, e.g. their dialogs -->
+    <slot></slot>
   </div>
 </template>
 
@@ -53,10 +55,12 @@ import { getDeepLinkEntries, resolveDeepLinkLabel, buildDeepLinkUrl, processDefi
  * Suspend and activate are confirmed and done here; `state-changed` then tells the parent, as
  * the instances changed their state too.
  *
- * Extension point: a component that extends this one (e.g. EE's ProcessDefinitionActionsGroupEE) overrides
- * the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue. Every CE action
- * is in the list, with `isVisible` telling whether it is offered, so the extension finds each by its
- * key and can change it, its visibility included.
+ * Extension points, see ActionsGroup.vue for an action:
+ * - a component that wraps this one (e.g. EE's ProcessDefinitionActionsGroupEE) adds actions after the
+ *   CE ones with `extra-actions`, and puts what they need, such as their dialogs, into the default slot
+ * - a component that extends this one overrides the computed `actions`, calling this one's for the CE
+ *   actions. Every CE action is in the list, with `isVisible` telling whether it is offered, so the
+ *   extension finds each by its key and can change it, its visibility included.
  *
  * On a small display (SmallDisplay) the pinned button shows only its icon.
  */
@@ -69,6 +73,8 @@ export default {
   emits: ['state-changed'],
   props: {
     process: { type: Object, required: true },
+    // Actions added after the CE ones, by a component that wraps this one
+    extraActions: { type: Array, default: () => [] }
   },
   computed: {
     actions() {
@@ -118,6 +124,7 @@ export default {
         },
 
         ...this.deepLinkActions,
+        ...this.extraActions,
       ]
     },
     deepLinkParams() {
