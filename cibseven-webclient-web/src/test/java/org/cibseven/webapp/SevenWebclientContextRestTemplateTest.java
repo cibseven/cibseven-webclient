@@ -33,6 +33,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
  * stack traces, error details and rendered forms without a charset, and Spring's default would read
  * them as ISO-8859-1.
  */
+@SuppressWarnings("removal") // MockRestServiceServer.bindTo(RestTemplate) is deprecated for removal since Spring Framework 7.1
 class SevenWebclientContextRestTemplateTest {
 
 	private static final String NON_ASCII = "Größe ungültig – 姓名 fehlt";

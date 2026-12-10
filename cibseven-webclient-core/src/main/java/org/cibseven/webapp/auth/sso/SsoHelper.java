@@ -54,6 +54,8 @@ import io.jsonwebtoken.Claims;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
+// RestTemplate is deprecated for removal since Spring Framework 7.1 (Spring Boot 4.2); the move to RestClient is a separate task.
+@SuppressWarnings("removal")
 @Slf4j
 public class SsoHelper {
 	

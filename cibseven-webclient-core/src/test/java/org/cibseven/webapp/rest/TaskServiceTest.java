@@ -67,6 +67,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
+@SuppressWarnings("removal") // MockRestServiceServer.bindTo(RestTemplate) is deprecated for removal since Spring Framework 7.1
 public class TaskServiceTest {
 
 	@Mock

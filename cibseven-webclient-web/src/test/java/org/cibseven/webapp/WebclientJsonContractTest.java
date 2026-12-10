@@ -434,6 +434,7 @@ class WebclientJsonContractTest {
 		return type.cast(controller.received);
 	}
 
+	@SuppressWarnings("removal") // MockRestServiceServer.bindTo(RestTemplate) is deprecated for removal since Spring Framework 7.1
 	private <T> T readFromEngine(String json, Class<T> type) {
 		CustomRestTemplate template = new SevenWebclientContext(new SevenWebclientProperties()).customRestTemplate();
 		MockRestServiceServer engine = MockRestServiceServer.bindTo(template).build();
@@ -444,6 +445,7 @@ class WebclientJsonContractTest {
 		return read;
 	}
 
+	@SuppressWarnings("removal") // MockRestServiceServer.bindTo(RestTemplate) is deprecated for removal since Spring Framework 7.1
 	private String sendToEngine(Object body) {
 		CustomRestTemplate template = new SevenWebclientContext(new SevenWebclientProperties()).customRestTemplate();
 		MockRestServiceServer engine = MockRestServiceServer.bindTo(template).build();
