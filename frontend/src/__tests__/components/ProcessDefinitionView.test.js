@@ -235,3 +235,28 @@ describe('ProcessDefinitionView - small display', () => {
     expect(group().props('smallDisplay')).toBe(true)
   })
 })
+
+describe('ProcessDefinitionView - instance actions in the header', () => {
+  // ProcessInstanceActionsGroup leaves the success message to its parent: after a stop or a delete it is closed
+  it('shows the success after each action on the open instance', async () => {
+    const show = vi.fn()
+    const SuccessAlert = { name: 'SuccessAlert', methods: { show }, template: '<div></div>' }
+    const wrapper = createWrapper({ instanceId: 'pi2' }, { SuccessAlert })
+    await flushPromises()
+    const group = () => wrapper.findComponent({ name: 'ProcessInstanceActionsGroup' })
+
+    group().vm.$emit('state-changed', 'SUSPENDED')
+    expect(wrapper.vm.selectedInstance.state).toBe('SUSPENDED')
+    expect(show).toHaveBeenCalledTimes(1)
+
+    group().vm.$emit('instance-deleted')
+    expect(show).toHaveBeenCalledTimes(2)
+
+    // the stopped instance is loaded again, from history
+    group().vm.$emit('instance-stopped')
+    expect(show).toHaveBeenCalledTimes(3)
+    expect(wrapper.vm.selectedInstance).toBeNull()
+    await flushPromises()
+    expect(wrapper.vm.selectedInstance).toMatchObject({ id: 'pi2' })
+  })
+})

@@ -34,7 +34,6 @@ const ACTIVE = { id: 'pi1', state: 'ACTIVE', businessKey: 'ORDER-1' }
 // ConfirmActionOnProcessInstanceModal: the test confirms by calling `ok` with the instance, as the modal does
 const confirm = { show: vi.fn() }
 const ConfirmModal = { name: 'ConfirmActionOnProcessInstanceModal', methods: { show: (params) => confirm.show(params) }, template: '<div></div>' }
-const SuccessAlert = { name: 'SuccessAlert', methods: { show: vi.fn() }, template: '<div></div>' }
 const confirmLast = () => {
   const params = confirm.show.mock.calls.at(-1)[0]
   return params.ok(params.instance)
@@ -54,7 +53,7 @@ function createWrapper({ instance = ACTIVE, config = {}, component = ProcessInst
       },
       provide: { currentLanguage: () => 'en' },
       stubs: {
-        ConfirmActionOnProcessInstanceModal: ConfirmModal, SuccessAlert,
+        ConfirmActionOnProcessInstanceModal: ConfirmModal,
         ActionsGroup: { name: 'ActionsGroup', props: ['actions', 'pinnedButtons', 'inlineText', 'toggleSize', 'tooltip'], template: '<div></div>' }
       }
     }
@@ -156,7 +155,6 @@ describe('ProcessInstanceActionsGroup.vue', () => {
     await confirmLast()
 
     expect(ProcessService.suspendInstance).toHaveBeenCalledWith('pi1', suspended)
-    expect(SuccessAlert.methods.show).toHaveBeenCalledOnce()
     expect(wrapper.emitted('state-changed')).toEqual([[state]])
   })
 
@@ -171,8 +169,12 @@ describe('ProcessInstanceActionsGroup.vue', () => {
     await confirmLast()
 
     expect(ProcessService.stopInstance).toHaveBeenCalledWith('pi1')
-    expect(SuccessAlert.methods.show).toHaveBeenCalledOnce()
     expect(wrapper.emitted('instance-stopped')).toHaveLength(1)
+  })
+
+  // After a stop or a delete the parent replaces the group (a reloaded row) or closes it (the instance page)
+  it('leaves the success message to the parent, for every action', () => {
+    expect(createWrapper().findComponent({ name: 'SuccessAlert' }).exists()).toBe(false)
   })
 
   // The instance is gone, so its page cannot stay open
@@ -187,7 +189,7 @@ describe('ProcessInstanceActionsGroup.vue', () => {
         mocks: { $t: key => key, $router: { push: vi.fn() }, $route: { params: { instanceId: 'pi1' }, query: {} },
           user: { id: 'demo', permissions: {} }, config: { authorizationEnabled: false, permissions: {} } },
         provide: { currentLanguage: () => 'en' },
-        stubs: { ConfirmActionOnProcessInstanceModal: ConfirmModal, SuccessAlert,
+        stubs: { ConfirmActionOnProcessInstanceModal: ConfirmModal,
           ActionsGroup: { name: 'ActionsGroup', props: ['actions'], template: '<div></div>' } }
       }
     })
@@ -233,7 +235,7 @@ describe('ProcessInstanceActionsGroup.vue', () => {
         components: { ActionsGroup },
         mocks: { $t: (key) => key, user: { id: 'demo', permissions: {} }, config: { authorizationEnabled: false, permissions: {} } },
         provide: { currentLanguage: () => 'en' },
-        stubs: { ConfirmActionOnProcessInstanceModal: ConfirmModal, SuccessAlert,
+        stubs: { ConfirmActionOnProcessInstanceModal: ConfirmModal,
           'b-button': BButton, 'b-dropdown': BDropdown, 'b-dropdown-item': BDropdownItem,
           'b-dropdown-item-button': BDropdownItemButton }
       }

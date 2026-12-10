@@ -21,10 +21,13 @@
       <h4 class="ps-1 m-0 align-items-center d-flex" style="border-width: 3px !important">{{ processName }}</h4>
       <ProcessDefinitionActionsGroup v-if="process && !instanceId" class="ms-auto me-3" :process="process"
         @state-changed="$refs.process?.refreshInstances()" />
+      <!-- the group leaves the success message to its parent: after a stop or a delete it is closed -->
       <ProcessInstanceActionsGroup v-else-if="process && selectedInstance" class="ms-auto me-3"
         :process="process" :instance="selectedInstance"
         :small-display="smallDisplay"
-        @state-changed="onInstanceStateChanged" @instance-stopped="reloadInstance()" @instance-deleted="onInstanceDeleted()" />
+        @state-changed="onInstanceStateChanged($event); $refs.success.show()"
+        @instance-stopped="reloadInstance(); $refs.success.show()"
+        @instance-deleted="onInstanceDeleted(); $refs.success.show()" />
     </div>
     <SidebarsFlow ref="sidebars" class="border-top overflow-auto fixed-left-sidebar" :left-open="leftOpen" @update:left-open="onLeftOpenChanged" :left-caption="shortendLeftCaption">
       <template v-slot:left>
@@ -74,6 +77,7 @@
       <WarningBox v-else-if="middlePaneError" :message="$t(middlePaneError.key, middlePaneError.params)"/>
     </SidebarsFlow>
     <TaskPopper ref="importPopper"></TaskPopper>
+    <SuccessAlert top="0" style="z-index: 1031" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
   </div>
 </template>
 
@@ -88,7 +92,7 @@ import ProcessInstanceView from '@/components/process/ProcessInstanceView.vue'
 import ProcessInstanceDetailsSidebar from '@/components/process/ProcessInstanceDetailsSidebar.vue'
 import WarningBox from '@/components/common-components/WarningBox.vue'
 import SmallDisplay from '@/components/common-components/SmallDisplay.js'
-import { SidebarsFlow, TaskPopper, BWaitingBox } from '@cib/common-frontend'
+import { SidebarsFlow, TaskPopper, BWaitingBox, SuccessAlert } from '@cib/common-frontend'
 import { mapGetters, mapActions } from 'vuex'
 import { formatDate } from '@/utils/dates.js'
 import sidebarOpenPersistenceMixin from '@/mixins/sidebarOpenPersistenceMixin.js'
@@ -112,7 +116,7 @@ export default {
   name: 'ProcessDefinitionView',
   // `smallDisplay` sets how the instance actions in the header are shown
   extends: SmallDisplay,
-  components: { ProcessInstancesView, ProcessDefinitionActionsGroup, ProcessInstanceActionsGroup, ProcessDetailsSidebar, ProcessInstanceView, ProcessInstanceDetailsSidebar, SidebarsFlow, TaskPopper, WarningBox, BWaitingBox },
+  components: { ProcessInstancesView, ProcessDefinitionActionsGroup, ProcessInstanceActionsGroup, ProcessDetailsSidebar, ProcessInstanceView, ProcessInstanceDetailsSidebar, SidebarsFlow, TaskPopper, WarningBox, BWaitingBox, SuccessAlert },
   mixins: [sidebarOpenPersistenceMixin],
   props: {
     processKey: { type: String, required: true },

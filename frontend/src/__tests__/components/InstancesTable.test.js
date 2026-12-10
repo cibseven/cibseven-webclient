@@ -68,13 +68,19 @@ describe('InstancesTable', () => {
       await wrapper.findAll('.group-button')[0].trigger('click')
       expect(onRowClick).not.toHaveBeenCalled()
 
+      // the group shows no success message: the table shows it after each action
+      expect(showSuccess).not.toHaveBeenCalled()
       groups()[0].vm.$emit('state-changed', 'SUSPENDED')
       expect(rows[0].state).toBe('SUSPENDED')
+      expect(showSuccess).toHaveBeenCalledTimes(1)
 
-      expect(showSuccess).not.toHaveBeenCalled()
-      groups()[1].vm.$emit('instance-deleted')
+      groups()[0].vm.$emit('instance-stopped')
       expect(wrapper.emitted('instance-deleted')).toHaveLength(1)
-      expect(showSuccess).toHaveBeenCalledOnce()
+      expect(showSuccess).toHaveBeenCalledTimes(2)
+
+      groups()[1].vm.$emit('instance-deleted')
+      expect(wrapper.emitted('instance-deleted')).toHaveLength(2)
+      expect(showSuccess).toHaveBeenCalledTimes(3)
       wrapper.unmount()
     })
 
@@ -108,10 +114,12 @@ describe('InstancesTable', () => {
       })
     })
 
-    it('shows the new state of a suspended or activated instance in its row', () => {
+    it('shows the new state of a suspended or activated instance in its row, and the success', () => {
       const instance = { id: 'pi-1', state: 'ACTIVE' }
-      InstancesTable.methods.onStateChanged.call({}, instance, 'SUSPENDED')
+      const vm = { $refs: { success: { show: vi.fn() } } }
+      InstancesTable.methods.onStateChanged.call(vm, instance, 'SUSPENDED')
       expect(instance.state).toBe('SUSPENDED')
+      expect(vm.$refs.success.show).toHaveBeenCalledOnce()
     })
 
     it('loads the list again, tells the parent and shows the success, after an instance was stopped or its history deleted', () => {

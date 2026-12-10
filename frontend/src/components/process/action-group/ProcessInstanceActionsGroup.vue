@@ -21,12 +21,10 @@
     <ActionsGroup :actions="actions" v-bind="actionsGroupOptions" :tooltip="$t('actionsGroup.tooltip.process-instance')" />
 
     <ConfirmActionOnProcessInstanceModal ref="confirm"></ConfirmActionOnProcessInstanceModal>
-    <SuccessAlert top="0" style="z-index: 1031" ref="success"> {{ $t('alert.successOperation') }}</SuccessAlert>
   </div>
 </template>
 
 <script>
-import { SuccessAlert } from '@cib/common-frontend'
 import ActionsGroup from '@/components/common-components/ActionsGroup.vue'
 import ConfirmActionOnProcessInstanceModal from '@/components/process/modals/ConfirmActionOnProcessInstanceModal.vue'
 import { permissionsMixin } from '@/permissions.js'
@@ -50,6 +48,9 @@ const ENDED_STATES = new Set(['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_
  * - `instance-stopped`, after the runtime instance was deleted; its history stays
  * - `instance-deleted`, after its history was deleted; when the page of the instance is open,
  *   the group then opens the instances of the definition, as the instance is gone
+ * The parent shows the success message, after each of these events: after a stop or a delete it
+ * replaces the group (the row of a reloaded list) or closes it (the instance page), and an alert of
+ * the group's own would go with it.
  *
  * Extension points for a component that extends this one (e.g. EE's ProcessInstanceActionsGroupEE):
  * - the computed `actions`, calling this one's for the CE actions, see ActionsGroup.vue; every CE
@@ -59,7 +60,7 @@ const ENDED_STATES = new Set(['COMPLETED', 'EXTERNALLY_TERMINATED', 'INTERNALLY_
  */
 export default {
   name: 'ProcessInstanceActionsGroup',
-  components: { ActionsGroup, ConfirmActionOnProcessInstanceModal, SuccessAlert },
+  components: { ActionsGroup, ConfirmActionOnProcessInstanceModal },
   mixins: [permissionsMixin],
   inject: ['currentLanguage'],
   emits: ['state-changed', 'instance-stopped', 'instance-deleted'],
@@ -186,12 +187,10 @@ export default {
     },
     async setSuspended(suspended) {
       await ProcessService.suspendInstance(this.instance.id, suspended)
-      this.$refs.success.show()
       this.$emit('state-changed', suspended ? 'SUSPENDED' : 'ACTIVE')
     },
     async stopInstance() {
       await ProcessService.stopInstance(this.instance.id)
-      this.$refs.success.show()
       this.$emit('instance-stopped')
     },
     async deleteHistory() {

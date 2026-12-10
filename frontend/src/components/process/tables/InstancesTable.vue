@@ -257,12 +257,13 @@ export default {
     selectInstance: function(instance) {
       this.$router.push(this.selectInstanceRoute(instance))
     },
-    // Suspended or activated in its row
+    // Suspended or activated in its row. The success alert of every row action is the table's, as
+    // ProcessInstanceActionsGroup leaves it to its parent.
     onStateChanged(instance, state) {
       instance.state = state
+      this.$refs.success.show()
     },
-    // Stopped or its history deleted in its row: the list and the statistics are loaded again. The
-    // success alert is the table's, as the rows, and an alert of theirs, are replaced on the reload.
+    // Stopped or its history deleted in its row: the list and the statistics are loaded again
     onInstanceRemoved() {
       this.$emit('instance-deleted')
       this.resetPagination()
