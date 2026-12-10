@@ -40,20 +40,21 @@
          menus of other groups see it and close -->
     <div v-if="menuActions.length > 0" ref="dropdown" class="dropdown actions-group-menu">
 
-      <button v-if="toggleSizeSmall" ref="toggleButton" type="button" :class="['btn btn-sm', 'btn-link', 'hovered-button']"
+      <button v-if="toggleSizeSmall" :id="toggleId" ref="toggleButton" type="button" :class="['btn btn-sm', 'btn-link', 'hovered-button']"
         :aria-haspopup="true" :aria-expanded="String(menuOpen)" :aria-label="toggleLabel" :title="toggleTooltip"
         @click="toggleMenu" @keydown="onToggleKeydown">
         <span class="mdi mdi-18px mdi-dots-vertical" aria-hidden="true"></span>
       </button>
 
-      <button v-else ref="toggleButton" type="button" :class="['btn btn-sm', 'btn-light', 'd-inline-flex align-items-center']"
+      <button v-else :id="toggleId" ref="toggleButton" type="button" :class="['btn btn-sm', 'btn-light', 'd-inline-flex align-items-center']"
         :aria-haspopup="true" :aria-expanded="String(menuOpen)" :aria-label="toggleLabel" :title="toggleTooltip"
         @click="toggleMenu" @keydown="onToggleKeydown">
         <span class="ms-1">{{ toggleLabel }}</span>
         <span :class="['mdi mdi-18px ms-1', menuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down']" aria-hidden="true"></span>
       </button>
 
-      <ul class="dropdown-menu dropdown-menu-end" role="menu">
+      <!-- named by its toggle, as in the WAI-ARIA menu button pattern -->
+      <ul class="dropdown-menu dropdown-menu-end" role="menu" :aria-labelledby="toggleId">
         <li v-for="section in menuSections" :key="actionKey(section[0])" class="actions-group-section" role="none">
           <ul class="list-unstyled m-0" role="group">
             <template v-for="entry in section" :key="actionKey(entry)">
@@ -82,6 +83,7 @@
 </template>
 
 <script>
+import { useId } from 'vue'
 import { Dropdown } from 'bootstrap'
 import CellActionButton from '@/components/common-components/CellActionButton.vue'
 
@@ -125,6 +127,10 @@ export default {
     inlineText: { type: Boolean, default: false },
     // The menu toggle: 'lg' shows "Actions" and a chevron, 'sm' only a three-dots icon
     toggleSize: { type: String, default: 'lg', validator: size => ['sm', 'lg'].includes(size) }
+  },
+  setup() {
+    // The id of the menu toggle, which names the menu: one per group, as a table has a group per row
+    return { toggleId: useId() }
   },
   data() {
     return {

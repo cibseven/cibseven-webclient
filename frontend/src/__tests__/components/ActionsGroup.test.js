@@ -262,6 +262,30 @@ describe('ActionsGroup.vue', () => {
       expect(toggle(wrapper).attributes('type')).toBe('button')
     })
 
+    // WAI-ARIA menu button pattern: the menu is named by its toggle
+    it.each(['lg', 'sm'])('names the menu by the %s toggle', (toggleSize) => {
+      createWrapper({ actions: actionsOf(2), toggleSize })
+      const id = toggle(wrapper).attributes('id')
+      expect(id).toBeTruthy()
+      expect(wrapper.find('[role="menu"]').attributes('aria-labelledby')).toBe(id)
+      expect(document.getElementById(id)).toBe(toggle(wrapper).element)
+    })
+
+    // A table has a group in each row
+    it('names the menu of each group by its own toggle', () => {
+      wrapper = mount({
+        components: { ActionsGroup },
+        data: () => ({ actions: actionsOf(2) }),
+        template: '<div><ActionsGroup :actions="actions" /><ActionsGroup :actions="actions" toggle-size="sm" /></div>'
+      }, {
+        attachTo: document.body,
+        global: { plugins: [createTestRouter()], mocks: { $t: (key) => key } }
+      })
+      const ids = wrapper.findAll('.actions-group-menu > button').map(button => button.attributes('id'))
+      expect(new Set(ids).size).toBe(2)
+      expect(wrapper.findAll('[role="menu"]').map(menu => menu.attributes('aria-labelledby'))).toEqual(ids)
+    })
+
     it('names the group "Actions" when it has no tooltip', () => {
       createWrapper({ actions: actionsOf(2) })
       expect(wrapper.find('[role="group"]').attributes('aria-label')).toBe('actionsGroup.actions')
