@@ -20,6 +20,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 
 import javax.sql.DataSource;
 
@@ -34,11 +35,13 @@ import org.springframework.beans.factory.support.BeanDefinitionOverrideException
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import org.springframework.orm.jpa.EntityManagerFactoryUtils;
@@ -313,6 +316,90 @@ class CibsevenPersistenceConfigurationTest {
 			});
 	}
 
+	/** The pool takes the hikari.* settings, as Spring Boot's pool takes spring.datasource.hikari.* (CIB7-3007). */
+	@Test
+	void thePoolTakesTheHikariSettings() {
+		standalone.withPropertyValues(
+				"cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-pool;DB_CLOSE_DELAY=-1",
+				"cibseven.webclient.persistence.datasource.hikari.maximum-pool-size=4",
+				"cibseven.webclient.persistence.datasource.hikari.minimum-idle=1",
+				"cibseven.webclient.persistence.datasource.hikari.connection-timeout=5000",
+				"cibseven.webclient.persistence.datasource.hikari.idle-timeout=60000",
+				"cibseven.webclient.persistence.datasource.hikari.max-lifetime=600000",
+				"cibseven.webclient.persistence.datasource.hikari.pool-name=webclient-pool",
+				"cibseven.webclient.persistence.datasource.hikari.data-source-properties.TRACE_LEVEL_SYSTEM_OUT=0")
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				HikariDataSource own = context.getBean(CibsevenJpa.DATA_SOURCE, HikariDataSource.class);
+				assertThat(own.getMaximumPoolSize()).isEqualTo(4);
+				assertThat(own.getMinimumIdle()).isEqualTo(1);
+				assertThat(own.getConnectionTimeout()).isEqualTo(5000);
+				assertThat(own.getIdleTimeout()).isEqualTo(60000);
+				assertThat(own.getMaxLifetime()).isEqualTo(600000);
+				assertThat(own.getPoolName()).isEqualTo("webclient-pool");
+				assertThat(own.getDataSourceProperties()).containsEntry("TRACE_LEVEL_SYSTEM_OUT", "0");
+				// The url of the data source settings still applies
+				assertThat(own.getJdbcUrl()).isEqualTo("jdbc:h2:mem:webclient-pool;DB_CLOSE_DELAY=-1");
+				assertThat(hasTable(own, "MOD_PROCESSES_DIAGRAMS")).isTrue();
+				// The running pool works with the settings, not only its configuration
+				assertThat(own.isRunning()).isTrue();
+				assertThat(own.getHikariPoolMXBean().getTotalConnections()).isBetween(1, 4);
+			});
+	}
+
+	/** Each pool keeps its own settings: spring.datasource.hikari.* is the application's. */
+	@Test
+	void thePoolSettingsOfTheApplicationAndOfTheWebclientStayApart() {
+		int defaultSize = new HikariDataSource().getMaximumPoolSize();
+		standalone.withPropertyValues(
+				"cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-apart;DB_CLOSE_DELAY=-1",
+				"spring.datasource.hikari.maximum-pool-size=7")
+			.run(context -> {
+				assertThat(context.getBean("dataSource", HikariDataSource.class).getMaximumPoolSize()).isEqualTo(7);
+				assertThat(context.getBean(CibsevenJpa.DATA_SOURCE, HikariDataSource.class).getMaximumPoolSize())
+					.isEqualTo(defaultSize);
+			});
+		standalone.withPropertyValues(
+				"cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-apart;DB_CLOSE_DELAY=-1",
+				"cibseven.webclient.persistence.datasource.hikari.maximum-pool-size=4")
+			.run(context -> {
+				assertThat(context.getBean(CibsevenJpa.DATA_SOURCE, HikariDataSource.class).getMaximumPoolSize()).isEqualTo(4);
+				assertThat(context.getBean("dataSource", HikariDataSource.class).getMaximumPoolSize()).isEqualTo(defaultSize);
+			});
+	}
+
+	/** Pool settings alone do not create the data source: the url decides, as before. */
+	@Test
+	void poolSettingsWithoutAUrlChangeNothing() {
+		standalone.withPropertyValues("cibseven.webclient.persistence.datasource.hikari.maximum-pool-size=4")
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				assertThat(context).doesNotHaveBean(CibsevenJpa.DATA_SOURCE);
+				assertThat(dataSourceOfTheUnit(context)).isSameAs(context.getBean("dataSource", DataSource.class));
+			});
+	}
+
+	/** A value the pool cannot take stops the startup instead of being ignored. */
+	@Test
+	void anInvalidPoolSettingStopsTheStartup() {
+		standalone.withPropertyValues(
+				"cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-invalid;DB_CLOSE_DELAY=-1",
+				"cibseven.webclient.persistence.datasource.hikari.maximum-pool-size=many")
+			.run(context -> assertThat(context).hasFailed().getFailure()
+				.hasStackTraceContaining("cibseven.webclient.persistence.datasource.hikari.maximum-pool-size"));
+	}
+
+	/** As environment variables the names lose their dashes, as for every Spring Boot setting. */
+	@Test
+	void thePoolTakesItsSettingsFromEnvironmentVariables() {
+		standalone.withPropertyValues("cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-env;DB_CLOSE_DELAY=-1")
+			.withInitializer(context -> context.getEnvironment().getPropertySources().addFirst(
+				new SystemEnvironmentPropertySource("test-systemEnvironment",
+					Map.of("CIBSEVEN_WEBCLIENT_PERSISTENCE_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE", "6"))))
+			.run(context -> assertThat(context.getBean(CibsevenJpa.DATA_SOURCE, HikariDataSource.class).getMaximumPoolSize())
+				.isEqualTo(6));
+	}
+
 	/**
 	 * Without a single data source of the application, for example when it leaves
 	 * DataSourceAutoConfiguration out, Spring Boot creates no EntityManagerFactoryBuilder.
@@ -330,6 +417,32 @@ class CibsevenPersistenceConfigurationTest {
 				assertThat(dataSourceOfTheUnit(context)).isSameAs(context.getBean(CibsevenJpa.DATA_SOURCE, DataSource.class));
 				assertThat(hasTable(context.getBean(CibsevenJpa.DATA_SOURCE, DataSource.class), "MOD_PROCESSES_DIAGRAMS"))
 					.isTrue();
+			});
+	}
+
+	/**
+	 * An application that left HikariCP out still loads the configuration: the data source comes from the
+	 * configuration without pool settings, and hikari.* is not applied.
+	 */
+	@Test
+	void worksWithoutHikari() {
+		new ApplicationContextRunner()
+			.withClassLoader(new FilteredClassLoader(HikariDataSource.class))
+			.withConfiguration(AutoConfigurations.of(SevenWebclientPropertiesAutoConfiguration.class,
+				HibernateJpaAutoConfiguration.class))
+			.withPropertyValues("cibseven.webclient.persistence.datasource.url=jdbc:h2:mem:webclient-no-hikari;DB_CLOSE_DELAY=-1",
+				"cibseven.webclient.persistence.datasource.hikari.maximum-pool-size=4",
+				"cibseven.webclient.persistence.properties.hibernate.hbm2ddl.auto=create-drop")
+			.withUserConfiguration(CibsevenPersistenceConfiguration.class, ModelerLikeFeature.class)
+			.run(context -> {
+				assertThat(context).hasNotFailed();
+				assertThat(context.getBeanFactory().getBeanDefinition(CibsevenJpa.DATA_SOURCE).getFactoryBeanName())
+					.endsWith("PlainDataSourceConfiguration");
+				DataSource own = context.getBean(CibsevenJpa.DATA_SOURCE, DataSource.class);
+				assertThat(dataSourceOfTheUnit(context)).isSameAs(own);
+				assertThat(hasTable(own, "MOD_PROCESSES_DIAGRAMS")).isTrue();
+				// The test classpath has HikariCP, which the builder still finds, but the settings are not bound
+				assertThat(((HikariDataSource) own).getMaximumPoolSize()).isEqualTo(new HikariDataSource().getMaximumPoolSize());
 			});
 	}
 

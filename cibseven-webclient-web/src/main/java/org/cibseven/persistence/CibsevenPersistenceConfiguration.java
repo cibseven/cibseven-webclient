@@ -27,6 +27,9 @@ import org.cibseven.webapp.config.SevenWebclientProperties;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.hibernate.engine.transaction.jta.platform.internal.NoJtaPlatform;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.boot.jpa.EntityManagerFactoryBuilder;
 import org.springframework.context.annotation.Bean;
@@ -40,6 +43,8 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
+
+import com.zaxxer.hikari.HikariDataSource;
 
 import jakarta.persistence.EntityManagerFactory;
 
@@ -111,17 +116,44 @@ public class CibsevenPersistenceConfiguration {
 	 * The webclient's own data source, configured through
 	 * {@code cibseven.webclient.persistence.datasource.*} instead of a bean of the application. Not a
 	 * default candidate either, so the application's {@code spring.datasource} is still auto-configured.
+	 * Its pool takes the settings under {@code cibseven.webclient.persistence.datasource.hikari.*}, as
+	 * Spring Boot's pool takes {@code spring.datasource.hikari.*}.
+	 *
+	 * <p>A class of its own, so that an application without HikariCP can still load this configuration.</p>
 	 */
-	@Bean(name = CibsevenJpa.DATA_SOURCE, defaultCandidate = false)
-	@Conditional(DataSourceUrlConfigured.class)
-	DataSource cibsevenDataSource(SevenWebclientProperties properties) {
+	@Configuration(proxyBeanMethods = false)
+	@ConditionalOnClass(HikariDataSource.class)
+	static class HikariDataSourceConfiguration {
+
+		@Bean(name = CibsevenJpa.DATA_SOURCE, defaultCandidate = false)
+		@Conditional(DataSourceUrlConfigured.class)
+		@ConfigurationProperties(SevenWebclientProperties.PERSISTENCE_DATASOURCE_PREFIX + ".hikari")
+		HikariDataSource cibsevenDataSource(SevenWebclientProperties properties) {
+			return dataSourceBuilder(properties).type(HikariDataSource.class).build();
+		}
+	}
+
+	/** Without HikariCP the data source takes the pool Spring Boot finds, with its default settings. */
+	@Configuration(proxyBeanMethods = false)
+	@ConditionalOnMissingClass("com.zaxxer.hikari.HikariDataSource")
+	static class PlainDataSourceConfiguration {
+
+		@Bean(name = CibsevenJpa.DATA_SOURCE, defaultCandidate = false)
+		@Conditional(DataSourceUrlConfigured.class)
+		DataSource cibsevenDataSource(SevenWebclientProperties properties) {
+			return dataSourceBuilder(properties).build();
+		}
+	}
+
+	private static DataSourceBuilder<?> dataSourceBuilder(SevenWebclientProperties properties) {
 		SevenWebclientProperties.Persistence.Datasource settings = properties.getPersistence().getDatasource();
-		DataSourceBuilder<?> builder = DataSourceBuilder.create(getClass().getClassLoader()).url(settings.getUrl());
+		DataSourceBuilder<?> builder = DataSourceBuilder.create(CibsevenPersistenceConfiguration.class.getClassLoader())
+			.url(settings.getUrl());
 		// Unset or empty values are left out, as spring.datasource does, so the driver is still derived from the url
 		Optional.ofNullable(settings.getUsername()).filter(StringUtils::hasText).ifPresent(builder::username);
 		Optional.ofNullable(settings.getPassword()).filter(StringUtils::hasText).ifPresent(builder::password);
 		Optional.ofNullable(settings.getDriverClassName()).filter(StringUtils::hasText).ifPresent(builder::driverClassName);
-		return builder.build();
+		return builder;
 	}
 
 	/** Like the application's own unit when it has no JTA transaction manager, as Spring Boot would set it up. */
