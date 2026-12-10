@@ -720,7 +720,7 @@ public class ProcessService extends BaseService implements InitializingBean {
 			HttpHeaders headers = new HttpHeaders();
 			
 			// Set content-type and disposition for browser preview
-			headers.setContentType(org.springframework.http.MediaType.valueOf(contentType.get()));
+			headers.setContentType(mediaTypeOrOctetStream(contentType.get()));
 			headers.set("Content-Disposition", "inline");
 			
 			return ResponseEntity.status(response.getStatusCode()).headers(headers).body(response.getBody());
@@ -822,9 +822,22 @@ public class ProcessService extends BaseService implements InitializingBean {
 		
 	}	
 	
+	/**
+	 * The content type of stored data, or application/octet-stream when it cannot be parsed. Since Spring
+	 * Framework 7.1 (Spring Boot 4.2) MIME types are parsed strictly, and a type with a duplicate or valueless
+	 * parameter would otherwise fail the preview or download with an error.
+	 */
+	static org.springframework.http.MediaType mediaTypeOrOctetStream(String mimeType) {
+		try {
+			return org.springframework.http.MediaType.parseMediaType(mimeType);
+		} catch (org.springframework.http.InvalidMediaTypeException e) {
+			return org.springframework.http.MediaType.APPLICATION_OCTET_STREAM;
+		}
+	}
+
 	ResponseEntity<InputStreamSource> response(Data ds) {
 		HttpHeaders headers = new HttpHeaders(); // http://stackoverflow.com/questions/5673260/downloading-a-file-from-spring-controllers
-		headers.setContentType(org.springframework.http.MediaType.valueOf(ds.getContentType())); // better with Firefox, Chrome worked fine without
+		headers.setContentType(mediaTypeOrOctetStream(ds.getContentType())); // better with Firefox, Chrome worked fine without
 		headers.setContentDispositionFormData("attachment", ds.getName());
 		if (ds.getSize() != -1)
 			headers.setContentLength(ds.getSize());
