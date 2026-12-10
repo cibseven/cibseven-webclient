@@ -58,6 +58,8 @@ public class Task {
 	@JsonProperty("taskDefinitionKey") @JsonAlias({"taskDefinitionId"}) String taskDefinitionKey;
 	@JsonProperty("processDefinitionId") @JsonAlias({"processDefinitionKey"}) String processDefinitionId;
 	@JsonProperty("processInstanceId") @JsonAlias({"processInstanceKey"}) String processInstanceId;
+	/** Name of the task's own process definition; set by the task list, not by the engine (CIB7-2246). */
+	String processDefinitionName;
 
 	public String json() {
 		return WebclientJsonMapper.plain().writeValueAsString(this);

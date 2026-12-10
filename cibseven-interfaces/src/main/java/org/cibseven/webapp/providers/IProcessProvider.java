@@ -29,6 +29,7 @@ import org.cibseven.webapp.auth.CIBUser;
 import org.cibseven.webapp.exception.ExpressionEvaluationException;
 import org.cibseven.webapp.exception.SystemException;
 import org.cibseven.webapp.exception.UnsupportedTypeException;
+import org.cibseven.webapp.providers.utils.ProcessDefinitionNameCache;
 import org.cibseven.webapp.rest.model.HistoryStatistics;
 import org.cibseven.webapp.rest.model.Process;
 import org.cibseven.webapp.rest.model.ProcessDiagram;
@@ -51,6 +52,15 @@ public interface IProcessProvider {
 	public Process findProcessByDefinitionKey(String key, String tenantId, CIBUser user);
 	public Collection<Process> findProcessVersionsByDefinitionKey(String key, String tenantId, Optional<Boolean> lazyLoad, CIBUser user);
 	public Process findProcessById(String id, Optional<Boolean> extraInfo, CIBUser user) throws SystemException;
+
+	/**
+	 * The names of the given process definitions, as id → name (CIB7-2246). Ids the user may not
+	 * read, or that no longer exist, are left out. This default looks the definitions up one by one,
+	 * so every provider supports it; a provider with a batched query should override it.
+	 */
+	default Map<String, String> findProcessDefinitionNames(Collection<String> ids, CIBUser user) {
+		return ProcessDefinitionNameCache.resolveOneByOne(ids, id -> findProcessById(id, Optional.of(false), user));
+	}
 	public Collection<ProcessInstance> findProcessesInstances(String key, CIBUser user);
 	public Collection<ProcessInstance> findCurrentProcessesInstances(Map<String, Object> data, Optional<Integer> firstResult, Optional<Integer> maxResults, CIBUser user);
 	public Collection<HistoryProcessInstance> findProcessesInstancesRuntime(Map<String, Object> data, Optional<Integer> firstResult, Optional<Integer> maxResults, CIBUser user);

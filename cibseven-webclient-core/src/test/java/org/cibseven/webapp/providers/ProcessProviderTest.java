@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -61,6 +62,34 @@ public class ProcessProviderTest {
 	@AfterEach
 	void tearDown() throws Exception {
 		engine.close();
+	}
+
+	// ---------- definition names of the task list (CIB7-2246) ----------
+
+	@Test
+	void findProcessDefinitionNames_asksForAllIdsInOneQuery() throws Exception {
+		// short key: key:version:uuid; long key: the engine falls back to a plain UUID
+		engine.enqueueJson("[{\"id\":\"order:1:aaa\",\"key\":\"order\",\"name\":\"Order (v1)\"},"
+			+ "{\"id\":\"4121d312-8699-11f1-8daa-467dad93c6d9\",\"key\":\"controlling-worklogs-pruefen\",\"name\":\"Worklogs prüfen\"}]");
+
+		Map<String, String> names = processProvider.findProcessDefinitionNames(
+			List.of("order:1:aaa", "4121d312-8699-11f1-8daa-467dad93c6d9"), user);
+
+		assertThat(names).containsExactlyInAnyOrderEntriesOf(Map.of(
+			"order:1:aaa", "Order (v1)", "4121d312-8699-11f1-8daa-467dad93c6d9", "Worklogs prüfen"));
+		assertThat(engine.takePath()).isEqualTo("/process-definition?processDefinitionIdIn="
+			+ "order:1:aaa,4121d312-8699-11f1-8daa-467dad93c6d9&firstResult=0&maxResults=2");
+		assertThat(engine.requestCount()).isEqualTo(1);
+	}
+
+	@Test
+	void findProcessDefinitionNames_keepsANamelessDefinitionWithANullName() throws Exception {
+		engine.enqueueJson("[{\"id\":\"order:1:aaa\",\"key\":\"order\"}]");
+
+		Map<String, String> names = processProvider.findProcessDefinitionNames(List.of("order:1:aaa", "gone:1:bbb"), user);
+
+		// the unreadable or deleted definition is simply missing
+		assertThat(names).containsOnlyKeys("order:1:aaa").containsEntry("order:1:aaa", null);
 	}
 
 	// ---------- definitions ----------

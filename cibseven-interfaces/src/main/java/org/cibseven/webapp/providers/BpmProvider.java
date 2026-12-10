@@ -1478,6 +1478,16 @@ public interface BpmProvider {
 	}
 
 	/**
+	 * The names of the given process definitions, as id → name (CIB7-2246).
+	 * @param ids process definition ids.
+	 * @param user the user performing the query; ids the user may not read are left out.
+	 * @return the names found, a null name for a nameless definition.
+	 */
+	default Map<String, String> findProcessDefinitionNames(Collection<String> ids, CIBUser user) {
+		return getProcessProvider().findProcessDefinitionNames(ids, user);
+	}
+
+	/**
 	 * Search processes instances with a specific process key.
 	 * @param key the process key to filter by.
 	 * @param user the user performing the search

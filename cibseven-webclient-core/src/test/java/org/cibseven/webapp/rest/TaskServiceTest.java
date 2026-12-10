@@ -20,10 +20,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -32,6 +35,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -47,6 +51,7 @@ import org.cibseven.webapp.exception.UnknownEngineException;
 import org.cibseven.webapp.providers.BpmProvider;
 import org.cibseven.webapp.rest.model.IdentityLink;
 import org.cibseven.webapp.rest.model.Task;
+import org.cibseven.webapp.rest.model.TaskFiltering;
 import org.cibseven.webapp.rest.model.TaskForm;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -412,5 +417,66 @@ public class TaskServiceTest {
 		assertThatThrownBy(() -> taskService.proxyFormContent("task-1", false, user))
 			.isInstanceOf(UnknownEngineException.class);
 		anyHost.verify();
+	}
+
+	// ---------- process definition names of the task list (CIB7-2246) ----------
+
+	private static Task taskOf(String id, String processDefinitionId) {
+		Task task = new Task();
+		task.setId(id);
+		task.setProcessDefinitionId(processDefinitionId);
+		return task;
+	}
+
+	@Test
+	void findTasksByFilter_namesEachTaskAfterItsOwnDefinitionVersion() {
+		TaskFiltering filters = new TaskFiltering();
+		List<Task> listed = List.of(taskOf("t-v1", "order:1:aaa"), taskOf("t-v2", "order:2:bbb"),
+			taskOf("t-long", "4121d312-8699-11f1-8daa-467dad93c6d9"), taskOf("t-standalone", null));
+		when(bpmProvider.findTasksByFilter(filters, "filter-1", user, 0, 50)).thenReturn(listed);
+		when(bpmProvider.findProcessDefinitionNames(anyCollection(), eq(user))).thenReturn(Map.of(
+			"order:1:aaa", "Order (v1)", "order:2:bbb", "Order (v2)",
+			"4121d312-8699-11f1-8daa-467dad93c6d9", "Worklogs prüfen"));
+
+		Collection<Task> tasks = taskService.findTasksByFilter(filters, "filter-1", 0, 50, Locale.ENGLISH, user);
+
+		assertThat(tasks).extracting(Task::getProcessDefinitionName)
+			.containsExactly("Order (v1)", "Order (v2)", "Worklogs prüfen", null);
+	}
+
+	@Test
+	void findTasksByFilter_asksForEachDefinitionOnlyOnce() {
+		TaskFiltering filters = new TaskFiltering();
+		when(bpmProvider.findTasksByFilter(filters, "filter-1", user, 0, 50))
+			.thenReturn(List.of(taskOf("t-1", "order:1:aaa")))
+			.thenReturn(List.of(taskOf("t-1", "order:1:aaa"), taskOf("t-2", "order:2:bbb")));
+		when(bpmProvider.findProcessDefinitionNames(List.of("order:1:aaa"), user)).thenReturn(Map.of("order:1:aaa", "Order (v1)"));
+		when(bpmProvider.findProcessDefinitionNames(List.of("order:2:bbb"), user)).thenReturn(Map.of("order:2:bbb", "Order (v2)"));
+
+		taskService.findTasksByFilter(filters, "filter-1", 0, 50, Locale.ENGLISH, user);
+		Collection<Task> tasks = taskService.findTasksByFilter(filters, "filter-1", 0, 50, Locale.ENGLISH, user);
+
+		assertThat(tasks).extracting(Task::getProcessDefinitionName).containsExactly("Order (v1)", "Order (v2)");
+		verify(bpmProvider, times(2)).findProcessDefinitionNames(anyCollection(), eq(user));
+	}
+
+	@Test
+	void findTasksByFilter_stillAnswersWhenTheNamesCannotBeLoaded() {
+		TaskFiltering filters = new TaskFiltering();
+		when(bpmProvider.findTasksByFilter(filters, "filter-1", user, 0, 50)).thenReturn(List.of(taskOf("t-1", "order:1:aaa")));
+		when(bpmProvider.findProcessDefinitionNames(anyCollection(), eq(user))).thenThrow(new SystemException("engine down"));
+
+		Collection<Task> tasks = taskService.findTasksByFilter(filters, "filter-1", 0, 50, Locale.ENGLISH, user);
+
+		assertThat(tasks).singleElement().extracting(Task::getProcessDefinitionName).isNull();
+	}
+
+	@Test
+	void findTasksByFilter_passesAMissingListThrough() {
+		TaskFiltering filters = new TaskFiltering();
+		when(bpmProvider.findTasksByFilter(filters, "filter-1", user, 0, 50)).thenReturn(null);
+
+		assertThat(taskService.findTasksByFilter(filters, "filter-1", 0, 50, Locale.ENGLISH, user)).isNull();
+		verify(bpmProvider, never()).findProcessDefinitionNames(anyCollection(), any());
 	}
 }

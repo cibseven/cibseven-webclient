@@ -35,6 +35,7 @@ import org.cibseven.webapp.exception.PermissionDeniedException;
 import org.cibseven.webapp.exception.SystemException;
 import org.cibseven.webapp.exception.UnknownEngineException;
 import org.cibseven.webapp.logger.TaskLogger;
+import org.cibseven.webapp.providers.utils.ProcessDefinitionNameCache;
 import org.cibseven.webapp.rest.model.CandidateGroupTaskCount;
 import org.cibseven.webapp.rest.model.IdentityLink;
 import org.cibseven.webapp.rest.model.Task;
@@ -72,6 +73,8 @@ public class TaskService extends BaseService implements InitializingBean {
 
 	@Autowired(required = false)
 	protected SevenWebclientProperties properties = new SevenWebclientProperties();
+
+	private final ProcessDefinitionNameCache processDefinitionNames = new ProcessDefinitionNameCache();
 
 	public void afterPropertiesSet() {
 	}	
@@ -135,7 +138,12 @@ public class TaskService extends BaseService implements InitializingBean {
 			@Parameter(description = "Index of the first result to return") @RequestParam Integer firstResult,
 			@Parameter(description = "Maximum number of results to return") @RequestParam Integer maxResults,
 			Locale loc, CIBUser user) {
-		return bpmProvider.findTasksByFilter(filters, filterId, user, firstResult, maxResults);
+		Collection<Task> tasks = bpmProvider.findTasksByFilter(filters, filterId, user, firstResult, maxResults);
+		// Each card names the task's own definition version, whichever provider listed it (CIB7-2246)
+		if (tasks != null) {
+			processDefinitionNames.enrich(tasks, user.getEngine(), ids -> bpmProvider.findProcessDefinitionNames(ids, user));
+		}
+		return tasks;
 	}
 	
 	@Operation(

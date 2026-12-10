@@ -959,26 +959,53 @@ describe('TasksNavBar - selection and navigation', () => {
 })
 
 describe('TasksNavBar - names', () => {
-  it('getProcessName should resolve the process name from its definition id', () => {
+  it('getProcessName should show the name the backend resolved for the task', () => {
+    expect(m.getProcessName.call(context(), { processDefinitionId: 'invoice:1:xyz', processDefinitionName: 'Invoice' }))
+      .toBe('Invoice')
+  })
+
+  // CIB7-2246: the process list holds the latest version per key only
+  it('getProcessName should show an older version\'s own name, not the latest one\'s (short key)', () => {
+    const vm = context()
+    vm.$store.state.process.list = [{ id: 'order:2:bbb', name: 'Order (v2)' }]
+
+    expect(m.getProcessName.call(vm, { processDefinitionId: 'order:1:aaa', processDefinitionName: 'Order (v1)' }))
+      .toBe('Order (v1)')
+  })
+
+  // CIB7-2246: past 64 characters the engine uses a plain UUID as definition id
+  it('getProcessName should show an older version\'s name when the definition id is a plain UUID (long key)', () => {
+    const vm = context()
+    vm.$store.state.process.list = [{ id: '7af0d7d6-b347-11f1-9731-8a53c5b5bdc1', name: 'Controlling: Worklogs prüfen' }]
+
+    expect(m.getProcessName.call(vm, {
+      processDefinitionId: '4121d312-8699-11f1-8daa-467dad93c6d9', processDefinitionName: 'Controlling: Worklogs prüfen'
+    })).toBe('Controlling: Worklogs prüfen')
+  })
+
+  it('getProcessName should fall back to the process list for a latest-version task without a resolved name', () => {
     const vm = context()
     vm.$store.state.process.list = [{ id: 'invoice:2:abc', name: 'Invoice' }]
 
-    expect(m.getProcessName.call(vm, 'invoice:1:xyz')).toBe('Invoice')
+    expect(m.getProcessName.call(vm, { processDefinitionId: 'invoice:2:abc' })).toBe('Invoice')
   })
 
-  it('getProcessName should return nothing for an unknown definition', () => {
-    expect(m.getProcessName.call(context(), 'unknown:1:abc')).toBe('')
+  it('getProcessName should not borrow the latest version\'s name for an older version', () => {
+    const vm = context()
+    vm.$store.state.process.list = [{ id: 'invoice:2:abc', name: 'Invoice (v2)' }]
+
+    expect(m.getProcessName.call(vm, { processDefinitionId: 'invoice:1:xyz' })).toBe('')
   })
 
   it('getProcessName should return nothing when the layout hides it', () => {
     const vm = context()
     vm.$root.config.layout.showProcessName = false
-    vm.$store.state.process.list = [{ id: 'invoice:2:abc', name: 'Invoice' }]
 
-    expect(m.getProcessName.call(vm, 'invoice:1:xyz')).toBe('')
+    expect(m.getProcessName.call(vm, { processDefinitionId: 'invoice:1:xyz', processDefinitionName: 'Invoice' })).toBe('')
   })
 
   it('getProcessName should return nothing without a definition id', () => {
+    expect(m.getProcessName.call(context(), { processDefinitionId: null })).toBe('')
     expect(m.getProcessName.call(context(), null)).toBe('')
   })
 
@@ -986,7 +1013,7 @@ describe('TasksNavBar - names', () => {
     const vm = context()
     vm.$store.state.process.list = [{ id: 'invoice:2:abc' }]
 
-    expect(m.getProcessName.call(vm, 'invoice:1:xyz')).toBe('')
+    expect(m.getProcessName.call(vm, { processDefinitionId: 'invoice:2:abc' })).toBe('')
   })
 
   // Each row shows its assignee through usersMixin.getDisplayName (tested in usersMixin.test.js).
