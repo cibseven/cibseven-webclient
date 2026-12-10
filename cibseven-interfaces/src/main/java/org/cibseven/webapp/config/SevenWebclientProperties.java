@@ -420,6 +420,8 @@ public class SevenWebclientProperties {
 		/**
 		 * A database of its own for the webclient tables. Unset, the unit uses the application's data
 		 * source (spring.datasource), which is the engine database in the CIB seven distributions.
+		 * Its connection pool is configured under cibseven.webclient.persistence.datasource.hikari.*,
+		 * like spring.datasource.hikari.*.
 		 */
 		private Datasource datasource = new Datasource();
 
