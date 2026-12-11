@@ -25,7 +25,7 @@
       styling="width:25%;height:25%;align-items:center;justify-content:center;position:absolute;top:36%;right:36%"
     />
     <div :class="loader ? 'invisible' : 'visible'" class="h-100">
-      <div class="h-100" ref="diagram"></div>
+      <div class="h-100 cib-diagram-canvas" ref="diagram"></div>
 
       <!-- Renders nothing of its own: a contribution works on the viewer it is handed -->
       <PluginSlot v-if="viewerReady" name="dmn-viewer"
@@ -54,6 +54,7 @@ import DmnJS from 'dmn-js'
 // UI loading indicator
 import { BWaitingBox } from '@cib/common-frontend'
 import PluginSlot from '@/components/common/PluginSlot.vue'
+import { keyboardOnlyFocusRing } from '@/utils/canvasFocus.js'
 import { mapActions } from 'vuex'
 
 // Required styles
@@ -103,6 +104,7 @@ export default {
         additionalModules: [zoomScrollModule, moveCanvasModule]
       }
     })
+    this.stopFocusRing = keyboardOnlyFocusRing(this.$refs.diagram)
     // Listen for view changes
     this.viewer.on('views.changed', data => this.onViewsChanged(data))
     this.viewerReady = true
@@ -233,6 +235,7 @@ export default {
     }
   },
   beforeUnmount() {
+    this.stopFocusRing?.()
     this.setDiagramReady(false)
     clearTimeout(this.viewboxChangeTimer)
     if (this.viewer) {

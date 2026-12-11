@@ -27,6 +27,15 @@
     outline: none;
   }
 }
+/* The cockpit diagrams: diagram-js focuses its canvas on every click, so the ring is shown for the
+   keyboard only (utils/canvasFocus.js), in the theme's colour instead of each browser's own */
+.cib-diagram-canvas .djs-container svg:focus-visible {
+  outline: 2px solid var(--bs-dark);
+  outline-offset: -2px;
+}
+.cib-diagram-canvas.pointer-focus .djs-container svg:focus {
+  outline: none;
+}
 .mdi-16px { font-size: 16px; }
 .Pane2 { overflow: auto; }	/* Miragon Modeler - Fix scroll overflow in property panel.*/
 .resizer:hover { border-bottom: 5px solid var(--bs-gray)!important }
