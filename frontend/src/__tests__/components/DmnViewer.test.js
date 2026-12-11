@@ -263,3 +263,22 @@ describe('DmnViewer - the view handed to plugins', () => {
       { activeView: { type: 'decisionTable' }, isDrdView: false })
   })
 })
+
+describe('DmnViewer - focus ring of the diagram', () => {
+  /** The DRD canvas is diagram-js too, focused on every click (CIB7-3107). */
+  it('hides the ring of a clicked diagram while mounted, and stops when unmounted', () => {
+    const diagram = document.createElement('div')
+    document.body.appendChild(diagram)
+    const vm = { $refs: { diagram }, onViewsChanged: vi.fn(), setDiagramReady: vi.fn() }
+    DmnViewer.mounted.call(vm)
+
+    diagram.dispatchEvent(new Event('pointerdown'))
+    expect(diagram.classList.contains('pointer-focus')).toBe(true)
+
+    DmnViewer.beforeUnmount.call(vm)
+    expect(diagram.classList.contains('pointer-focus')).toBe(false)
+    diagram.dispatchEvent(new Event('pointerdown'))
+    expect(diagram.classList.contains('pointer-focus')).toBe(false)
+    diagram.remove()
+  })
+})
