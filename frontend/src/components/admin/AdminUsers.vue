@@ -164,8 +164,8 @@ export default {
       }
     },
     findUsers: debounce(800, function(filter) {
-      const firstNameLike = ({ firstNameLike: '*' + filter + '*' })
-      const lastNameLike = ({ lastNameLike: '*' + filter + '*' })
+      const firstNameLike = { firstNameLike: `*${filter}*`, likePatternIgnoreCase: true }
+      const lastNameLike = { lastNameLike: `*${filter}*`, likePatternIgnoreCase: true }
       const id = ({ id: filter })
       Promise.all([AdminService.findUsers(firstNameLike),
         AdminService.findUsers(lastNameLike), AdminService.findUsers(id)])
