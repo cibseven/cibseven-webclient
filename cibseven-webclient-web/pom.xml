@@ -187,6 +187,33 @@
 							</target>
 						</configuration>
 					</execution>
+					<!-- The WildFly WAR must not contain a WAR in WEB-INF/lib -->
+					<execution>
+						<id>check-wildfly-war</id>
+						<phase>verify</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<property name="wildfly.war" value="${project.build.directory}/${project.build.finalName}-wildfly.war"/>
+								<fail message="WildFly WAR not found: ${wildfly.war}">
+									<condition>
+										<not>
+											<available file="${wildfly.war}"/>
+										</not>
+									</condition>
+								</fail>
+								<fail message="WildFly WAR ${wildfly.war} contains a WAR in WEB-INF/lib">
+									<condition>
+										<resourcecount when="greater" count="0">
+											<zipfileset src="${wildfly.war}" includes="WEB-INF/lib/*.war"/>
+										</resourcecount>
+									</condition>
+								</fail>
+							</target>
+						</configuration>
+					</execution>
 				</executions>
 			</plugin>
 

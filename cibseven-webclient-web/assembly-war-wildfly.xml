@@ -45,7 +45,7 @@
     <dependencySets>
         <dependencySet>
             <outputDirectory>WEB-INF/lib</outputDirectory>
-            <useProjectArtifact>true</useProjectArtifact>
+            <useProjectArtifact>false</useProjectArtifact>
             <unpack>false</unpack>
             <excludes>
                 <exclude>org.apache.tomcat.embed:*</exclude>
