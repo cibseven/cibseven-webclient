@@ -19,7 +19,7 @@ import AdminUsers from '@/components/admin/AdminUsers.vue'
 import { AdminService } from '@/services.js'
 
 vi.mock('@/services.js', () => ({
-  AdminService: { findUsers: vi.fn() }
+  AdminService: { findUsers: vi.fn(), deleteUser: vi.fn() }
 }))
 
 const laura = { id: 'lmeier', firstName: 'Laura', lastName: 'Meier' }
@@ -74,32 +74,37 @@ describe('AdminUsers findUsers', () => {
         ? new Promise(resolve => { resolveFirstName = resolve })
         : Promise.resolve([]))
       const newerResults = [beuerlein]
-      const vm = await search('lau', { filter: 'lau', users: newerResults, loading: true })
+      const vm = await search('lau', {
+        filter: 'lau', users: newerResults, loading: true, firstResult: 40, loadUsers: vi.fn()
+      })
       vm.filter = newFilter
       resolveFirstName([laura])
       await vi.runAllTimersAsync()
       return { vm, newerResults }
     }
 
-    it('ignores the response and leaves loading to the newer search', async () => {
+    it('ignores the response and leaves the list to the newer search', async () => {
       const { vm, newerResults } = await changeFilterDuringSearch('beu')
 
       expect(vm.users).toBe(newerResults)
       expect(vm.loading).toBe(true)
+      expect(vm.loadUsers).not.toHaveBeenCalled()
     })
 
-    it('ignores the response and leaves loading to the user list reload when the filter was cleared', async () => {
+    it('ignores the response and leaves the list to the user list reload when the filter was cleared', async () => {
       const { vm, newerResults } = await changeFilterDuringSearch('')
 
       expect(vm.users).toBe(newerResults)
       expect(vm.loading).toBe(true)
+      expect(vm.loadUsers).not.toHaveBeenCalled()
     })
 
-    it.each(['la', 'l'])('stops loading when the new filter %j is too short to start a search', async (filter) => {
+    it.each(['la', 'l'])('loads the full user list when the new filter %j is too short to start a search', async (filter) => {
       const { vm, newerResults } = await changeFilterDuringSearch(filter)
 
       expect(vm.users).toBe(newerResults)
-      expect(vm.loading).toBe(false)
+      expect(vm.firstResult).toBe(0)
+      expect(vm.loadUsers).toHaveBeenCalledWith()
     })
   })
 
@@ -169,5 +174,45 @@ describe('AdminUsers loadUsers', () => {
 
     expect(vm.users).toEqual([beuerlein])
     expect(vm.loading).toBe(true)
+  })
+
+  it('keeps the current list and stops loading when the request fails', async () => {
+    const vm = { filter: '', firstResult: 0, maxResults: 40, users: [beuerlein], loading: true }
+    AdminService.findUsers.mockRejectedValue(new Error('500'))
+
+    AdminUsers.methods.loadUsers.call(vm)
+    await vi.advanceTimersByTimeAsync(800)
+
+    expect(vm.users).toEqual([beuerlein])
+    expect(vm.loading).toBe(false)
+  })
+})
+
+describe('AdminUsers remove', () => {
+  beforeEach(() => {
+    AdminService.deleteUser.mockReset().mockResolvedValue()
+  })
+
+  const remove = async (filter) => {
+    const vm = { filter, firstResult: 40, users: [laura, beuerlein], userSelected: laura, loadUsers: vi.fn() }
+    await AdminUsers.methods.remove.call(vm, laura)
+    return vm
+  }
+
+  it('drops the deleted user from the search results', async () => {
+    const vm = await remove('lau')
+
+    expect(AdminService.deleteUser).toHaveBeenCalledWith('lmeier')
+    expect(vm.users).toEqual([beuerlein])
+    expect(vm.userSelected).toBeNull()
+    expect(vm.loadUsers).not.toHaveBeenCalled()
+  })
+
+  it.each(['', 'la'])('reloads the full user list from the start for the filter %j', async (filter) => {
+    const vm = await remove(filter)
+
+    expect(vm.userSelected).toBeNull()
+    expect(vm.firstResult).toBe(0)
+    expect(vm.loadUsers).toHaveBeenCalledWith()
   })
 })

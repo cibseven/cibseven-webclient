@@ -117,14 +117,17 @@ export default {
     this.loadUsers()
   },
   methods: {
-    loadUsers: debounce(800, function (showMore = false) {
-      AdminService.findUsers({ firstResult: this.firstResult, maxResults: this.maxResults }).then(response => {
-        // A search started meanwhile owns the list now
-        if (this.filter.length > 2) return
-        if (!showMore) this.users = response
-        else this.users = this.users.concat(response)
-        this.loading = false
-      })
+    loadUsers: debounce(800, async function (showMore = false) {
+      let users = null
+      try {
+        users = await AdminService.findUsers({ firstResult: this.firstResult, maxResults: this.maxResults })
+      } catch {
+        // Most failures are not reported by the global axios error handler; keep the current list
+      }
+      // A search started meanwhile owns the list now
+      if (this.filter.length > 2) return
+      if (users) this.users = showMore ? this.users.concat(users) : users
+      this.loading = false
     }),
     add: function () {
       this.$router.push({ name: 'createUser' })
@@ -133,12 +136,16 @@ export default {
       this.userSelected = user
       this.$refs.deleteModal.show()
     },
-    remove: function (user) {
-      AdminService.deleteUser(user.id).then(() => {
-        this.userSelected = null
-        this.firstResult = 0
-        this.loadUsers()
-      })
+    remove: async function (user) {
+      await AdminService.deleteUser(user.id)
+      this.userSelected = null
+      if (this.filter.length > 2) {
+        // Search results: reloading the full list would be ignored, so drop the deleted user directly
+        this.users = this.users.filter(u => u.id !== user.id)
+        return
+      }
+      this.firstResult = 0
+      this.loadUsers()
     },
     openUser: function (user) {
       this.$router.push({ name: 'adminUserProfile', params: { userId: user.id } })
@@ -175,9 +182,12 @@ export default {
         AdminService.findUsers(lastNameLike), AdminService.findUsers(id)])
       const found = results.filter(result => result.status === 'fulfilled').flatMap(result => result.value ?? [])
       if (filter !== this.filter) {
-        // The user changed the filter meanwhile. A filter of 1-2 characters starts no new search,
-        // so nothing else would stop the loading indicator.
-        if (this.filter.length > 0 && this.filter.length <= 2) this.loading = false
+        // The user changed the filter meanwhile. A filter of 1-2 characters starts no new search and
+        // the list was emptied for this one, so show the full list again.
+        if (this.filter.length > 0 && this.filter.length <= 2) {
+          this.firstResult = 0
+          this.loadUsers()
+        }
         return
       }
       // Remove duplicates
