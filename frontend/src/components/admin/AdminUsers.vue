@@ -119,6 +119,8 @@ export default {
   methods: {
     loadUsers: debounce(800, function (showMore = false) {
       AdminService.findUsers({ firstResult: this.firstResult, maxResults: this.maxResults }).then(response => {
+        // A search started meanwhile owns the list now
+        if (this.filter.length > 2) return
         if (!showMore) this.users = response
         else this.users = this.users.concat(response)
         this.loading = false
@@ -167,18 +169,19 @@ export default {
       const firstNameLike = { firstNameLike: `*${filter}*`, likePatternIgnoreCase: true }
       const lastNameLike = { lastNameLike: `*${filter}*`, likePatternIgnoreCase: true }
       const id = { id: filter }
-      let users = []
-      try {
-        const results = await Promise.all([AdminService.findUsers(firstNameLike),
-          AdminService.findUsers(lastNameLike), AdminService.findUsers(id)])
-        // Remove duplicates
-        users = [...new Map(results.flat().map(user => [user.id, user])).values()]
-      } catch {
-        // The global axios error handler already reports the failure; just stop loading
+      // A failed request (e.g. the exact id lookup for a filter the server rejects) must not discard
+      // the matches of the other two
+      const results = await Promise.allSettled([AdminService.findUsers(firstNameLike),
+        AdminService.findUsers(lastNameLike), AdminService.findUsers(id)])
+      const found = results.filter(result => result.status === 'fulfilled').flatMap(result => result.value ?? [])
+      if (filter !== this.filter) {
+        // The user changed the filter meanwhile. A filter of 1-2 characters starts no new search,
+        // so nothing else would stop the loading indicator.
+        if (this.filter.length > 0 && this.filter.length <= 2) this.loading = false
+        return
       }
-      // Ignore the response of a search the user has since changed or cleared
-      if (filter !== this.filter) return
-      this.users = users
+      // Remove duplicates
+      this.users = [...new Map(found.map(user => [user.id, user])).values()]
       this.loading = false
     }),
     exportCSV: function() {

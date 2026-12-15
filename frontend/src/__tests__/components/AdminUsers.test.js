@@ -65,31 +65,109 @@ describe('AdminUsers findUsers', () => {
     expect(vm.loading).toBe(false)
   })
 
-  it('ignores the response of a search whose filter has changed in the meantime', async () => {
-    let resolveFirstName
-    AdminService.findUsers.mockImplementation((query) => 'firstNameLike' in query
-      ? new Promise(resolve => { resolveFirstName = resolve })
-      : Promise.resolve([]))
-    const newerResults = [beuerlein]
-    const vm = await search('lau', { filter: 'lau', users: newerResults, loading: true })
+  describe('when the filter changes while the search is running', () => {
+    // Starts a search for 'lau' whose first-name request stays pending, then sets the filter to newFilter
+    // and lets the response arrive
+    const changeFilterDuringSearch = async (newFilter) => {
+      let resolveFirstName
+      AdminService.findUsers.mockImplementation((query) => 'firstNameLike' in query
+        ? new Promise(resolve => { resolveFirstName = resolve })
+        : Promise.resolve([]))
+      const newerResults = [beuerlein]
+      const vm = await search('lau', { filter: 'lau', users: newerResults, loading: true })
+      vm.filter = newFilter
+      resolveFirstName([laura])
+      await vi.runAllTimersAsync()
+      return { vm, newerResults }
+    }
 
-    vm.filter = 'beu'
-    resolveFirstName([laura])
-    await vi.runAllTimersAsync()
+    it('ignores the response and leaves loading to the newer search', async () => {
+      const { vm, newerResults } = await changeFilterDuringSearch('beu')
 
-    expect(vm.users).toBe(newerResults)
-    expect(vm.loading).toBe(true)
+      expect(vm.users).toBe(newerResults)
+      expect(vm.loading).toBe(true)
+    })
+
+    it('ignores the response and leaves loading to the user list reload when the filter was cleared', async () => {
+      const { vm, newerResults } = await changeFilterDuringSearch('')
+
+      expect(vm.users).toBe(newerResults)
+      expect(vm.loading).toBe(true)
+    })
+
+    it.each(['la', 'l'])('stops loading when the new filter %j is too short to start a search', async (filter) => {
+      const { vm, newerResults } = await changeFilterDuringSearch(filter)
+
+      expect(vm.users).toBe(newerResults)
+      expect(vm.loading).toBe(false)
+    })
   })
 
-  it('stops loading and shows no users when a request fails', async () => {
+  it('keeps the matches of the requests that succeeded when one fails', async () => {
     AdminService.findUsers.mockImplementation(async (query) => {
-      if ('lastNameLike' in query) throw new Error('500')
+      if ('id' in query) throw new Error('400')
+      if ('lastNameLike' in query) return [beuerlein]
       return [laura]
     })
+
+    const vm = await search('lau')
+
+    expect(vm.users).toEqual([laura, beuerlein])
+    expect(vm.loading).toBe(false)
+  })
+
+  it('stops loading and shows no users when all requests fail', async () => {
+    AdminService.findUsers.mockRejectedValue(new Error('500'))
 
     const vm = await search('lau', { filter: 'lau', users: [beuerlein], loading: true })
 
     expect(vm.users).toEqual([])
     expect(vm.loading).toBe(false)
+  })
+})
+
+describe('AdminUsers loadUsers', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    AdminService.findUsers.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const load = async (filter, showMore = false) => {
+    const vm = { filter, firstResult: 0, maxResults: 40, users: [beuerlein], loading: true }
+    AdminService.findUsers.mockResolvedValue([laura])
+    AdminUsers.methods.loadUsers.call(vm, showMore)
+    await vi.advanceTimersByTimeAsync(800)
+    return vm
+  }
+
+  it('shows the full user list when no search is running', async () => {
+    const vm = await load('')
+
+    expect(AdminService.findUsers).toHaveBeenCalledWith({ firstResult: 0, maxResults: 40 })
+    expect(vm.users).toEqual([laura])
+    expect(vm.loading).toBe(false)
+  })
+
+  it('appends the next page when showing more', async () => {
+    const vm = await load('', true)
+
+    expect(vm.users).toEqual([beuerlein, laura])
+  })
+
+  it('shows the full user list for a filter too short to start a search', async () => {
+    const vm = await load('la')
+
+    expect(vm.users).toEqual([laura])
+  })
+
+  it('ignores the full user list when a search started meanwhile', async () => {
+    const vm = await load('lau')
+
+    expect(vm.users).toEqual([beuerlein])
+    expect(vm.loading).toBe(true)
   })
 })
