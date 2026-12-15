@@ -163,23 +163,23 @@ export default {
         this.loadUsers()
       }
     },
-    findUsers: debounce(800, function(filter) {
+    findUsers: debounce(800, async function(filter) {
       const firstNameLike = { firstNameLike: `*${filter}*`, likePatternIgnoreCase: true }
       const lastNameLike = { lastNameLike: `*${filter}*`, likePatternIgnoreCase: true }
-      const id = ({ id: filter })
-      Promise.all([AdminService.findUsers(firstNameLike),
-        AdminService.findUsers(lastNameLike), AdminService.findUsers(id)])
-      .then(users => {
-        users = users[0].concat(users[1]).concat(users[2])
+      const id = { id: filter }
+      let users = []
+      try {
+        const results = await Promise.all([AdminService.findUsers(firstNameLike),
+          AdminService.findUsers(lastNameLike), AdminService.findUsers(id)])
         // Remove duplicates
-        users = users.filter((value, index, self) =>
-          index === self.findIndex((t) => (
-          t.id === value.id
-          ))
-        )
-        this.users = users
-        this.loading = false
-      })
+        users = [...new Map(results.flat().map(user => [user.id, user])).values()]
+      } catch {
+        // The global axios error handler already reports the failure; just stop loading
+      }
+      // Ignore the response of a search the user has since changed or cleared
+      if (filter !== this.filter) return
+      this.users = users
+      this.loading = false
     }),
     exportCSV: function() {
       this.exporting = true

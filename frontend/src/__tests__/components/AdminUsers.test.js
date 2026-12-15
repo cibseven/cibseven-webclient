@@ -35,8 +35,7 @@ describe('AdminUsers findUsers', () => {
     vi.useRealTimers()
   })
 
-  const search = async (filter) => {
-    const vm = { users: [], loading: true }
+  const search = async (filter, vm = { filter, users: [], loading: true }) => {
     AdminUsers.methods.findUsers.call(vm, filter)
     await vi.advanceTimersByTimeAsync(800)
     return vm
@@ -63,6 +62,34 @@ describe('AdminUsers findUsers', () => {
     const vm = await search('l')
 
     expect(vm.users).toEqual([laura, beuerlein])
+    expect(vm.loading).toBe(false)
+  })
+
+  it('ignores the response of a search whose filter has changed in the meantime', async () => {
+    let resolveFirstName
+    AdminService.findUsers.mockImplementation((query) => 'firstNameLike' in query
+      ? new Promise(resolve => { resolveFirstName = resolve })
+      : Promise.resolve([]))
+    const newerResults = [beuerlein]
+    const vm = await search('lau', { filter: 'lau', users: newerResults, loading: true })
+
+    vm.filter = 'beu'
+    resolveFirstName([laura])
+    await vi.runAllTimersAsync()
+
+    expect(vm.users).toBe(newerResults)
+    expect(vm.loading).toBe(true)
+  })
+
+  it('stops loading and shows no users when a request fails', async () => {
+    AdminService.findUsers.mockImplementation(async (query) => {
+      if ('lastNameLike' in query) throw new Error('500')
+      return [laura]
+    })
+
+    const vm = await search('lau', { filter: 'lau', users: [beuerlein], loading: true })
+
+    expect(vm.users).toEqual([])
     expect(vm.loading).toBe(false)
   })
 })
