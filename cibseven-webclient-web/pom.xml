@@ -187,9 +187,7 @@
 							</target>
 						</configuration>
 					</execution>
-					<!-- The WildFly WAR must not contain a WAR in WEB-INF/lib, such as the Spring Boot WAR
-					of this module (CIB7-3113). Bound to verify: in package, this plugin would run before
-					the assembly, which is declared after it. -->
+					<!-- The WildFly WAR must not contain a WAR in WEB-INF/lib -->
 					<execution>
 						<id>check-wildfly-war</id>
 						<phase>verify</phase>
