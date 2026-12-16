@@ -534,6 +534,10 @@ You may obtain a copy of the License at
 					<source>${maven.compiler.source}</source>
 					<target>${maven.compiler.target}</target>
 					<release>${maven.compiler.target}</release>
+					<!-- Since JDK 23 javac no longer runs annotation processors found on the classpath
+					     (Lombok, spring-boot-configuration-processor) unless told to. JDK 17.0.11+ and 21
+					     accept the flag too, so the build behaves the same on every JDK. -->
+					<proc>full</proc>
 					<compilerArgs>
 						<arg>-parameters</arg>
 						<arg>-Werror</arg>
