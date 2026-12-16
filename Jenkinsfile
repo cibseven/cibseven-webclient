@@ -28,15 +28,28 @@ import groovy.transform.Field
     ]
 ]
 
+// npm dist-tag for each version marker in package.json. The first marker the version contains wins;
+// a version without any of them is published under the default tag (latest).
+// To give another prerelease type its own tag, add an entry, e.g. '-beta': 'beta' or '-rc': 'rc'.
+@Field Map npmDistTagsByVersionMarker = [
+    '-dev': 'dev',
+    '-alpha': 'alpha',
+]
+
+@NonCPS
+def npmDistTag(String packageVersion) {
+    return npmDistTagsByVersionMarker.find { marker, tag -> packageVersion.contains(marker) }?.value ?: ''
+}
+
 // Shared function for npm package release
 def npmReleasePackage(String packageDir, String npmrcFile) {
-    // Read the version from package.json to determine if it's a dev version
+    // Read the version from package.json to pick the npm dist-tag
     def packageVersion = sh(
         script: "grep '\"version\"' ${packageDir}/package.json | cut -d'\"' -f4",
         returnStdout: true
     ).trim()
-    def isDevVersion = packageVersion.contains('-dev')
-    def mavenTagArg = isDevVersion ? "-Dnpm.publish.tag.arg=' --tag dev'" : ""
+    def npmTag = npmDistTag(packageVersion)
+    def mavenTagArg = npmTag ? "-Dnpm.publish.tag.arg=' --tag ${npmTag}'" : ""
 
     withEnv(["NPM_RC_FILE=${npmrcFile}"]) {
         // Only the .npmrc credential path is shell-expanded ($NPM_RC_FILE); it must never be
