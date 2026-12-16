@@ -31,8 +31,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.cibseven.webapp.auth.CIBUser;
 import org.cibseven.webapp.auth.SevenResourceType;
 import org.cibseven.webapp.config.WebclientJsonMapper;
+import org.cibseven.webapp.exception.EngineNotReachableException;
+import org.cibseven.webapp.exception.EngineRestNotAuthenticatedException;
 import org.cibseven.webapp.exception.UnknownResourceTypeException;
 import org.cibseven.webapp.rest.model.AuthorizationCheckResult;
+import org.cibseven.webapp.rest.model.EngineConfiguration;
 import org.cibseven.webapp.auth.rest.StandardLogin;
 import org.cibseven.webapp.exception.InvalidUserIdException;
 import org.cibseven.webapp.exception.SystemException;
@@ -44,11 +47,14 @@ import org.cibseven.webapp.rest.model.SevenUser;
 import org.cibseven.webapp.rest.model.SevenVerifyUser;
 import org.cibseven.webapp.rest.model.User;
 import org.cibseven.webapp.rest.model.UserGroup;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import tools.jackson.core.JacksonException;
@@ -66,6 +72,8 @@ public class UserProvider extends SevenProviderBase implements IUserProvider {
 	/** engine-rest URLs known not to offer {@code GET /authorization/self}, keyed per engine. */
 	private final Set<String> selfAuthorizationEndpointUnsupported = ConcurrentHashMap.newKeySet();
 
+	@Autowired private IEngineProvider engineProvider;
+
 	@Override
 	public boolean isUserAuthorized(CIBUser user, int resourceType, String resourceId, String permission) {
 		UriComponentsBuilder builder = UriComponentsBuilder
@@ -76,9 +84,32 @@ public class UserProvider extends SevenProviderBase implements IUserProvider {
 		if (resourceId != null) {
 			builder.queryParam("resourceId", resourceId);
 		}
-		AuthorizationCheckResult result =
-			((ResponseEntity<AuthorizationCheckResult>) doGet(builder, AuthorizationCheckResult.class, user)).getBody();
+		AuthorizationCheckResult result;
+		try {
+			result = createPatchRestTemplate()
+				.exchange(builder.build(true).toUri(), HttpMethod.GET, httpEntity(createAuthHeader(user)), AuthorizationCheckResult.class)
+				.getBody();
+		} catch (HttpStatusCodeException e) {
+			if (e.getStatusCode().value() != HttpStatus.UNAUTHORIZED.value()) {
+				throw wrapException(e, user);
+			}
+			// The endpoint needs the engine's own authentication, even with authorization disabled, so
+			// an engine-rest without one (no filter configured) answers 401. With authorization disabled
+			// the engine grants everything, and so does this check.
+			if (isAuthorizationDisabled(user)) {
+				return true;
+			}
+			throw new EngineRestNotAuthenticatedException(e);
+		} catch (ResourceAccessException e) {
+			throw new EngineNotReachableException(e);
+		}
 		return result != null && result.isAuthorized();
+	}
+
+	/** Whether the engine that answered for {@code user} reports authorization as disabled. */
+	private boolean isAuthorizationDisabled(CIBUser user) {
+		EngineConfiguration configuration = engineProvider.getEngineConfiguration(user.getEngine());
+		return configuration != null && !configuration.isAuthorizationEnabled();
 	}
 
 	/**

@@ -67,6 +67,14 @@ describe('handleAxiosError', () => {
     expect(root.$refs.error.show).toHaveBeenCalledWith({ type: 'EngineNotReachableException' })
   })
 
+  it('opens the error dialog for an engine-rest that does not authenticate', async () => {
+    const root = rootWithErrorDialog()
+
+    await expect(handleAxiosError(router, root, serverError('EngineRestNotAuthenticatedException'))).rejects.toBeDefined()
+
+    expect(root.$refs.error.show).toHaveBeenCalledWith({ type: 'EngineRestNotAuthenticatedException' })
+  })
+
   it('opens the error dialog for an engine that is not configured', async () => {
     const root = rootWithErrorDialog()
 

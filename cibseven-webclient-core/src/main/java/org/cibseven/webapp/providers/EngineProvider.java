@@ -55,6 +55,10 @@ public class EngineProvider extends SevenProviderBase implements IEngineProvider
 				String[] parts = engine.split("\\|", 3);
 				if (parts.length == 3) {
 					url = getConfiguredEngineRestUrl(parts[0], parts[1]);
+					// Same rule as getEngineRestUrl(user), so both address the same engine of that server
+					if (!"default".equals(parts[2])) {
+						url += ENGINE_SUB_PATH + "/" + parts[2];
+					}
 				} else {
 					log.warn("Invalid engine ID format: {}, expected 'url|path|engineName'", engine);
 				}
