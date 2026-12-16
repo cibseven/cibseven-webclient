@@ -79,7 +79,10 @@ public class WebclientExtensions {
 		this(mainEngine(bpmProvider), System::currentTimeMillis);
 	}
 
-	/** No engine named: the default engine of the main engine-rest, without listing every engine. */
+	/**
+	 * No engine named: the effective default engine, as for every request without an engine. That is
+	 * the engine named "default" of the main engine-rest when there is one.
+	 */
 	private static Supplier<EngineConfiguration> mainEngine(BpmProvider bpmProvider) {
 		return () -> bpmProvider.getEngineConfiguration(null);
 	}

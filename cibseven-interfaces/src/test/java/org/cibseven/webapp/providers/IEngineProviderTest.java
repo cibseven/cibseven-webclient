@@ -38,6 +38,7 @@ public class IEngineProviderTest {
 	private static class StubEngineProvider implements IEngineProvider {
 		private final Collection<Engine> engines;
 		private final Map<String, EngineConfiguration> configurations;
+		private int listed;
 
 		StubEngineProvider(Collection<Engine> engines, Map<String, EngineConfiguration> configurations) {
 			this.engines = engines;
@@ -46,6 +47,7 @@ public class IEngineProviderTest {
 
 		@Override
 		public Collection<Engine> getProcessEngineDefinitions() {
+			listed++;
 			return engines;
 		}
 
@@ -81,10 +83,12 @@ public class IEngineProviderTest {
 		assertThat(IEngineProvider.isEngineUnspecified("alpha")).isFalse();
 	}
 
+	/** Case-sensitive like the engine, which serves only the engine named exactly "default" at the base path. */
 	@Test
-	void isNamedDefaultEngine_matchesTheLiteralNameIgnoringCase() {
+	void isNamedDefaultEngine_matchesOnlyTheExactName() {
 		assertThat(IEngineProvider.isNamedDefaultEngine("default")).isTrue();
-		assertThat(IEngineProvider.isNamedDefaultEngine("DEFAULT")).isTrue();
+		assertThat(IEngineProvider.isNamedDefaultEngine("DEFAULT")).isFalse();
+		assertThat(IEngineProvider.isNamedDefaultEngine("Default")).isFalse();
 		assertThat(IEngineProvider.isNamedDefaultEngine("alpha")).isFalse();
 		// distinct from isEngineUnspecified: no name is not the name "default"
 		assertThat(IEngineProvider.isNamedDefaultEngine(null)).isFalse();
@@ -106,6 +110,14 @@ public class IEngineProviderTest {
 			List.of(engine("alpha", "alpha"), engine("default", "default")), Map.of());
 
 		assertThat(provider.getEffectiveDefaultEngineId()).isEqualTo("default");
+	}
+
+	@Test
+	void getEffectiveDefaultEngineId_doesNotTakeAnotherCaseForTheEngineNamedDefault() {
+		StubEngineProvider provider = new StubEngineProvider(
+			List.of(engine("alpha", "alpha"), engine("Default", "Default")), Map.of());
+
+		assertThat(provider.getEffectiveDefaultEngineId()).isEqualTo("alpha");
 	}
 
 	@Test
@@ -131,6 +143,8 @@ public class IEngineProviderTest {
 			Map.of("default", configuration));
 
 		assertThat(provider.getEffectiveDefaultEngineConfiguration()).isSameAs(configuration);
+		// one listing per call: a provider that keeps nothing asks every engine-rest server once, not twice
+		assertThat(provider.listed).isEqualTo(1);
 	}
 
 	@Test

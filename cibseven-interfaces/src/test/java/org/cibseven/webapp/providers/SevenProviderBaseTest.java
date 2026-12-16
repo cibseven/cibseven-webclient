@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
@@ -32,6 +34,7 @@ import org.cibseven.webapp.exception.SystemException;
 import org.cibseven.webapp.exception.UnknownEngineException;
 import org.cibseven.webapp.rest.CustomRestTemplate;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
@@ -340,6 +343,80 @@ public class SevenProviderBaseTest {
         assertEquals("http://localhost:8080/engine-rest/engine/myengine", provider.getEngineRestUrl(user));
     }
 
+    // ---------- the engine named "default", case-sensitive like the engine ----------
+
+    @Test
+    public void testGetEngineRestUrl_WithUser_LegacyFormatDefaultInAnotherCase() {
+        TestProvider provider = mainEngineRest();
+
+        assertEquals("http://localhost:8080/engine-rest/engine/DEFAULT", provider.getEngineRestUrl(userOf("DEFAULT")));
+        assertEquals("http://localhost:8080/engine-rest/engine/Default", provider.getEngineRestUrl(userOf("Default")));
+    }
+
+    @Test
+    public void testGetEngineRestUrl_WithUser_PipeFormatDefaultInAnotherCase() {
+        TestProvider provider = mainEngineRest();
+        addEngineRestSource(provider, "http://remote:9090", "/custom-path");
+
+        assertEquals("http://remote:9090/custom-path/engine/Default",
+            provider.getEngineRestUrl(userOf("http://remote:9090|/custom-path|Default")));
+    }
+
+    // ---------- a missing engine resolves to the effective default engine ----------
+
+    @Test
+    public void testGetEngineRestUrl_WithoutEngine_ReachesTheEffectiveDefaultEngine() {
+        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), "alpha");
+
+        assertEquals("http://localhost:8080/engine-rest/engine/alpha", provider.getEngineRestUrl(userOf(null)));
+        assertEquals("http://localhost:8080/engine-rest/engine/alpha", provider.getEngineRestUrl(userOf("")));
+        assertEquals("http://localhost:8080/engine-rest/engine/alpha", provider.getEngineRestUrl(null));
+    }
+
+    @Test
+    public void testGetEngineRestUrl_WithoutEngine_EffectiveDefaultNamedDefault_UsesTheBasePath() {
+        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), "default");
+
+        assertEquals("http://localhost:8080/engine-rest", provider.getEngineRestUrl(userOf(null)));
+    }
+
+    /**
+     * A request without an engine stays on the main engine-rest, which e.g. the embedded form URL assumes:
+     * an effective default on another server, as while the main one is down, is not used.
+     */
+    @Test
+    public void testGetEngineRestUrl_WithoutEngine_EffectiveDefaultOnAnotherServer_StaysOnTheMainEngineRest() {
+        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), "http://remote:9090|/custom-path|alpha");
+        addEngineRestSource(provider, "http://remote:9090", "/custom-path");
+
+        assertEquals("http://localhost:8080/engine-rest", provider.getEngineRestUrl(userOf(null)));
+    }
+
+    /** No engine known, e.g. engine-rest not reachable: the base path, as before. */
+    @Test
+    public void testGetEngineRestUrl_WithoutEngine_NoEffectiveDefault_UsesTheBasePath() {
+        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), null);
+
+        assertEquals("http://localhost:8080/engine-rest", provider.getEngineRestUrl(userOf(null)));
+    }
+
+    /** None or several engine providers in the context: the base path, as before. */
+    @Test
+    public void testGetEngineRestUrl_WithoutEngine_NoUniqueEngineProvider_UsesTheBasePath() {
+        TestProvider provider = mainEngineRest();
+        ReflectionTestUtils.setField(provider, "engineProviders", mock(ObjectProvider.class));
+
+        assertEquals("http://localhost:8080/engine-rest", provider.getEngineRestUrl(userOf(null)));
+    }
+
+    @Test
+    public void testGetEngineRestUrl_WithEngine_DoesNotAskForTheEffectiveDefault() {
+        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), "alpha");
+
+        assertEquals("http://localhost:8080/engine-rest/engine/beta", provider.getEngineRestUrl(userOf("beta")));
+        verify(provider.getEngineProviderForDefault(), never()).getEffectiveDefaultEngineId();
+    }
+
     @Test
     public void testGetConfiguredEngineRestUrl_BuildsUrlFromConfiguration() {
         TestProvider provider = new TestProvider();
@@ -347,6 +424,29 @@ public class SevenProviderBaseTest {
         addEngineRestSource(provider, "http://remote:9090/", null);
 
         assertEquals("http://remote:9090/engine-rest", provider.getConfiguredEngineRestUrl("http://remote:9090", ""));
+    }
+
+    private static TestProvider mainEngineRest() {
+        TestProvider provider = new TestProvider();
+        provider.properties.getEngineRest().setUrl("http://localhost:8080");
+        provider.properties.getEngineRest().setPath("/engine-rest");
+        return provider;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static TestProvider withEffectiveDefaultEngine(TestProvider provider, String engineId) {
+        IEngineProvider engineProvider = mock(IEngineProvider.class);
+        when(engineProvider.getEffectiveDefaultEngineId()).thenReturn(engineId);
+        ObjectProvider<IEngineProvider> engineProviders = mock(ObjectProvider.class);
+        when(engineProviders.getIfUnique()).thenReturn(engineProvider);
+        ReflectionTestUtils.setField(provider, "engineProviders", engineProviders);
+        return provider;
+    }
+
+    private static CIBUser userOf(String engine) {
+        CIBUser user = mock(CIBUser.class);
+        when(user.getEngine()).thenReturn(engine);
+        return user;
     }
 
     private static void addEngineRestSource(TestProvider provider, String url, String path) {
