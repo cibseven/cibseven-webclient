@@ -154,4 +154,32 @@ public class IEngineProviderTest {
 		// must not call getEngineConfiguration(null) and must not throw
 		assertThat(provider.getEffectiveDefaultEngineConfiguration()).isNull();
 	}
+
+	// ---------- the default engine of the main engine-rest ----------
+
+	@Test
+	void getMainDefaultEngineId_prefersTheEngineNamedDefaultOfTheMainEngineRest() {
+		StubEngineProvider provider = new StubEngineProvider(
+			List.of(engine("alpha", "alpha"), engine("default", "default"), engine("http://remote|/engine-rest|beta", "beta")), Map.of());
+
+		assertThat(provider.getMainDefaultEngineId()).isEqualTo("default");
+	}
+
+	/** An engine named "default" on another server does not count: the main engine-rest's first engine is used. */
+	@Test
+	void getMainDefaultEngineId_ignoresTheEnginesOfOtherServers() {
+		StubEngineProvider provider = new StubEngineProvider(
+			List.of(engine("alpha", "alpha"), engine("http://remote|/engine-rest|default", "default")), Map.of());
+
+		assertThat(provider.getMainDefaultEngineId()).isEqualTo("alpha");
+		assertThat(provider.getEffectiveDefaultEngineId()).isEqualTo("http://remote|/engine-rest|default");
+	}
+
+	@Test
+	void getMainDefaultEngineId_isNullWhenOnlyOtherServersListEngines() {
+		StubEngineProvider provider = new StubEngineProvider(
+			List.of(engine("http://remote|/engine-rest|alpha", "alpha")), Map.of());
+
+		assertThat(provider.getMainDefaultEngineId()).isNull();
+	}
 }

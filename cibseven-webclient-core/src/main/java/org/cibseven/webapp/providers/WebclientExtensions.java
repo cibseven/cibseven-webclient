@@ -80,8 +80,8 @@ public class WebclientExtensions {
 	}
 
 	/**
-	 * No engine named: the effective default engine, as for every request without an engine. That is
-	 * the engine named "default" of the main engine-rest when there is one.
+	 * No engine named: the default engine of the main engine-rest, as for every request without an
+	 * engine. That is its engine named "default" when there is one, otherwise its first engine.
 	 */
 	private static Supplier<EngineConfiguration> mainEngine(BpmProvider bpmProvider) {
 		return () -> bpmProvider.getEngineConfiguration(null);

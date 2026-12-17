@@ -62,7 +62,21 @@ public interface IEngineProvider {
 	}
 
 	public default String getEffectiveDefaultEngineId() {
-		Collection<Engine> engines = getProcessEngineDefinitions();
+		return effectiveDefaultEngineId(getProcessEngineDefinitions());
+	}
+
+	/**
+	 * The engine a request without an engine reaches: the effective default among the engines of the
+	 * main engine-rest only, or null if it lists none. Requests without an engine stay on the main
+	 * engine-rest, as other code such as the embedded form URL assumes, so the other servers are not asked.
+	 */
+	public default String getMainDefaultEngineId() {
+		return effectiveDefaultEngineId(getProcessEngineDefinitions().stream()
+			.filter(engine -> !isExternalEngine(engine.getId())).toList());
+	}
+
+	/** The engine named "default" if present, otherwise the first engine; null if there is none. */
+	public static String effectiveDefaultEngineId(Collection<Engine> engines) {
 		String effectiveDefaultEngineId = null;
 		for (Engine engine : engines) {
 			if (IEngineProvider.isNamedDefaultEngine(engine.getName())) {

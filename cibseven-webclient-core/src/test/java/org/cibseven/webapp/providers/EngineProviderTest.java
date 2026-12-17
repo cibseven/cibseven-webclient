@@ -140,37 +140,57 @@ public class EngineProviderTest {
 		assertEquals("/engine-rest/configuration", mockWebServer.takeRequest().getPath());
 	}
 
-	/** An engine named "default" deployed later is found once the effective default has been kept a minute. */
+	/** An engine named "default" deployed later is found once the main default has been kept a minute. */
 	@Test
-	public void testGetEffectiveDefaultEngineId_isListedAgainAfterAMinute() throws InterruptedException {
+	public void testGetMainDefaultEngineId_isListedAgainAfterAMinute() throws InterruptedException {
 		AtomicLong now = new AtomicLong(1_000);
 		provider.clock = now::get;
 		enqueueJson("[{\"name\":\"alpha\"}]");
 		enqueueJson("[{\"name\":\"alpha\"},{\"name\":\"default\"}]");
 
-		assertEquals("alpha", provider.getEffectiveDefaultEngineId());
-		now.addAndGet(EngineProvider.EFFECTIVE_DEFAULT_KEPT_MILLIS - 1);
-		assertEquals("alpha", provider.getEffectiveDefaultEngineId());
+		assertEquals("alpha", provider.getMainDefaultEngineId());
+		now.addAndGet(EngineProvider.MAIN_DEFAULT_KEPT_MILLIS - 1);
+		assertEquals("alpha", provider.getMainDefaultEngineId());
 		now.incrementAndGet();
-		assertEquals("default", provider.getEffectiveDefaultEngineId());
+		assertEquals("default", provider.getMainDefaultEngineId());
 
 		assertEquals(2, mockWebServer.getRequestCount());
 	}
 
 	/** An engine-rest that lists no engine, e.g. while it is down, is not listed again for every request, but soon. */
 	@Test
-	public void testGetEffectiveDefaultEngineId_noEngine_isListedAgainAfterAFewSeconds() throws InterruptedException {
+	public void testGetMainDefaultEngineId_noEngine_isListedAgainAfterAFewSeconds() throws InterruptedException {
 		AtomicLong now = new AtomicLong(1_000);
 		provider.clock = now::get;
 		mockWebServer.enqueue(new MockResponse().setResponseCode(503));
 		enqueueJson("[{\"name\":\"alpha\"}]");
 
-		assertNull(provider.getEffectiveDefaultEngineId());
-		now.addAndGet(EngineProvider.NO_EFFECTIVE_DEFAULT_KEPT_MILLIS - 1);
-		assertNull(provider.getEffectiveDefaultEngineId());
+		assertNull(provider.getMainDefaultEngineId());
+		now.addAndGet(EngineProvider.NO_MAIN_DEFAULT_KEPT_MILLIS - 1);
+		assertNull(provider.getMainDefaultEngineId());
 		now.incrementAndGet();
-		assertEquals("alpha", provider.getEffectiveDefaultEngineId());
+		assertEquals("alpha", provider.getMainDefaultEngineId());
 
+		assertEquals(2, mockWebServer.getRequestCount());
+	}
+
+	/**
+	 * A request without an engine lists only the main engine-rest: another server, slow or with an engine
+	 * named "default", neither holds it up nor takes it elsewhere.
+	 */
+	@Test
+	public void testGetEngineConfiguration_withoutName_doesNotListTheOtherEngineRestServers() throws InterruptedException {
+		EngineRestSource additional = new EngineRestSource();
+		additional.setUrl("http://127.0.0.1:" + mockWebServer.getPort() + "/");
+		additional.setPath("other-rest");
+		provider.properties.getEngineRest().getAdditionalEngineRest().add(additional);
+		enqueueJson("[{\"name\":\"alpha\"}]");
+		enqueueJson(ENGINE_CONFIG_JSON);
+
+		assertNotNull(provider.getEngineConfiguration(null));
+
+		assertEquals("/engine-rest/engine", mockWebServer.takeRequest().getPath());
+		assertEquals("/engine-rest/engine/alpha/configuration", mockWebServer.takeRequest().getPath());
 		assertEquals(2, mockWebServer.getRequestCount());
 	}
 

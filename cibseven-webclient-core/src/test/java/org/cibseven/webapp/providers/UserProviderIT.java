@@ -81,16 +81,16 @@ public class UserProviderIT extends BaseHelper {
         // The provider is a context-scoped singleton: without this, what one test remembered about the
         // self endpoint would decide which path the next one takes.
         selfAuthorizationEndpointUnsupported().clear();
-        // A user without an engine reaches the effective default engine, which the engine provider keeps
-        // for a while. Known up front, the engines are not listed first, and every test starts from the same one.
-        effectiveDefaultEngine("default");
+        // A user without an engine reaches the default engine of the main engine-rest, which the engine
+        // provider keeps for a while. Known up front, the engines are not listed first, and every test starts from the same one.
+        mainDefaultEngine("default");
     }
 
     /** null: not known yet, so the first request without an engine lists the engines. */
-    private void effectiveDefaultEngine(String engineId) {
+    private void mainDefaultEngine(String engineId) {
         engineProvider.clock = () -> 0L;
-        ReflectionTestUtils.setField(engineProvider, "effectiveDefault",
-                engineId == null ? null : new EngineProvider.EffectiveDefault(engineId, 0L));
+        ReflectionTestUtils.setField(engineProvider, "mainDefault",
+                engineId == null ? null : new EngineProvider.MainDefault(engineId, 0L));
     }
 
     @SuppressWarnings("unchecked")
@@ -101,6 +101,9 @@ public class UserProviderIT extends BaseHelper {
     @AfterEach
     void tearDown() throws Exception {
         mockWebServer.shutdown();
+        // The engine provider is a context-scoped singleton: leave it with the real clock and nothing kept.
+        mainDefaultEngine(null);
+        engineProvider.clock = System::currentTimeMillis;
     }
 
     @Test
@@ -481,11 +484,11 @@ public class UserProviderIT extends BaseHelper {
 
     /**
      * Without an engine named "default" the base path reaches no engine. A user without an engine is
-     * checked on the effective default engine, and its configuration is read from that engine too.
+     * checked on the default engine of the main engine-rest, and its configuration is read from that engine too.
      */
     @Test
-    void testIsUserAuthorizedWithoutEngineAsksTheEffectiveDefaultEngine() throws Exception {
-        effectiveDefaultEngine(null);
+    void testIsUserAuthorizedWithoutEngineAsksTheMainDefaultEngine() throws Exception {
+        mainDefaultEngine(null);
         enqueueJson(200, "[{\"name\":\"beta\"},{\"name\":\"alpha\"}]");
         enqueueNotAuthenticated();
         enqueueJson(200, "{\"authorizationEnabled\":false}");

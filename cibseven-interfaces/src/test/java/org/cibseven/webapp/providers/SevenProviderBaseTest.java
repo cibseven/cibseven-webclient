@@ -362,11 +362,11 @@ public class SevenProviderBaseTest {
             provider.getEngineRestUrl(userOf("http://remote:9090|/custom-path|Default")));
     }
 
-    // ---------- a missing engine resolves to the effective default engine ----------
+    // ---------- a missing engine resolves to the default engine of the main engine-rest ----------
 
     @Test
-    public void testGetEngineRestUrl_WithoutEngine_ReachesTheEffectiveDefaultEngine() {
-        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), "alpha");
+    public void testGetEngineRestUrl_WithoutEngine_ReachesTheMainDefaultEngine() {
+        TestProvider provider = withMainDefaultEngine(mainEngineRest(), "alpha");
 
         assertEquals("http://localhost:8080/engine-rest/engine/alpha", provider.getEngineRestUrl(userOf(null)));
         assertEquals("http://localhost:8080/engine-rest/engine/alpha", provider.getEngineRestUrl(userOf("")));
@@ -374,19 +374,19 @@ public class SevenProviderBaseTest {
     }
 
     @Test
-    public void testGetEngineRestUrl_WithoutEngine_EffectiveDefaultNamedDefault_UsesTheBasePath() {
-        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), "default");
+    public void testGetEngineRestUrl_WithoutEngine_MainDefaultNamedDefault_UsesTheBasePath() {
+        TestProvider provider = withMainDefaultEngine(mainEngineRest(), "default");
 
         assertEquals("http://localhost:8080/engine-rest", provider.getEngineRestUrl(userOf(null)));
     }
 
     /**
      * A request without an engine stays on the main engine-rest, which e.g. the embedded form URL assumes:
-     * an effective default on another server, as while the main one is down, is not used.
+     * an engine of another server, from a provider that does not keep to the main one, is not used.
      */
     @Test
-    public void testGetEngineRestUrl_WithoutEngine_EffectiveDefaultOnAnotherServer_StaysOnTheMainEngineRest() {
-        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), "http://remote:9090|/custom-path|alpha");
+    public void testGetEngineRestUrl_WithoutEngine_DefaultOnAnotherServer_StaysOnTheMainEngineRest() {
+        TestProvider provider = withMainDefaultEngine(mainEngineRest(), "http://remote:9090|/custom-path|alpha");
         addEngineRestSource(provider, "http://remote:9090", "/custom-path");
 
         assertEquals("http://localhost:8080/engine-rest", provider.getEngineRestUrl(userOf(null)));
@@ -394,8 +394,8 @@ public class SevenProviderBaseTest {
 
     /** No engine known, e.g. engine-rest not reachable: the base path, as before. */
     @Test
-    public void testGetEngineRestUrl_WithoutEngine_NoEffectiveDefault_UsesTheBasePath() {
-        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), null);
+    public void testGetEngineRestUrl_WithoutEngine_NoMainDefault_UsesTheBasePath() {
+        TestProvider provider = withMainDefaultEngine(mainEngineRest(), null);
 
         assertEquals("http://localhost:8080/engine-rest", provider.getEngineRestUrl(userOf(null)));
     }
@@ -410,11 +410,11 @@ public class SevenProviderBaseTest {
     }
 
     @Test
-    public void testGetEngineRestUrl_WithEngine_DoesNotAskForTheEffectiveDefault() {
-        TestProvider provider = withEffectiveDefaultEngine(mainEngineRest(), "alpha");
+    public void testGetEngineRestUrl_WithEngine_DoesNotAskForTheMainDefault() {
+        TestProvider provider = withMainDefaultEngine(mainEngineRest(), "alpha");
 
         assertEquals("http://localhost:8080/engine-rest/engine/beta", provider.getEngineRestUrl(userOf("beta")));
-        verify(provider.getEngineProviderForDefault(), never()).getEffectiveDefaultEngineId();
+        verify(provider.getEngineProviderForDefault(), never()).getMainDefaultEngineId();
     }
 
     @Test
@@ -434,9 +434,9 @@ public class SevenProviderBaseTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static TestProvider withEffectiveDefaultEngine(TestProvider provider, String engineId) {
+    private static TestProvider withMainDefaultEngine(TestProvider provider, String engineId) {
         IEngineProvider engineProvider = mock(IEngineProvider.class);
-        when(engineProvider.getEffectiveDefaultEngineId()).thenReturn(engineId);
+        when(engineProvider.getMainDefaultEngineId()).thenReturn(engineId);
         ObjectProvider<IEngineProvider> engineProviders = mock(ObjectProvider.class);
         when(engineProviders.getIfUnique()).thenReturn(engineProvider);
         ReflectionTestUtils.setField(provider, "engineProviders", engineProviders);

@@ -102,8 +102,8 @@ public abstract class SevenProviderBase {
 	@Lazy
 	protected BaseUserProvider<? extends StandardLogin> baseUserProvider;
 
-	/** Finds the effective default engine; not set in a provider built by hand. */
-	@Autowired(required = false)
+	/** Finds the default engine of the main engine-rest; not set in a provider built by hand. */
+	@Autowired
 	private ObjectProvider<IEngineProvider> engineProviders;
 
 	/**
@@ -146,25 +146,24 @@ public abstract class SevenProviderBase {
 	}
 
 	/**
-	 * A missing engine id resolves to the effective default engine, the one the UI shows: the engine
-	 * named "default", otherwise the first one. The base path serves only an engine named "default",
-	 * so without one a request would reach no engine.
+	 * A missing engine id resolves to the default engine of the main engine-rest: its engine named
+	 * "default", otherwise its first one. The base path serves only an engine named "default", so
+	 * without one a request would reach no engine.
 	 * <p>
 	 * A request without an engine stays on the main engine-rest, as other code such as the embedded
-	 * form URL assumes: an effective default of another engine-rest server, e.g. while the main one
-	 * is down, is not used. Then, without an engine provider, or when no engine is known, the id stays
-	 * missing and the request goes to the base path.
+	 * form URL assumes; the other engine-rest servers are not asked. Without an engine provider, or
+	 * when the main engine-rest lists no engine, the id stays missing and the request goes to the base path.
 	 */
 	protected String resolveEngineId(String engineId) {
 		if (!IEngineProvider.isEngineUnspecified(engineId)) {
 			return engineId;
 		}
 		IEngineProvider engineProvider = getEngineProviderForDefault();
-		String effectiveDefault = engineProvider != null ? engineProvider.getEffectiveDefaultEngineId() : null;
-		return effectiveDefault != null && !IEngineProvider.isExternalEngine(effectiveDefault) ? effectiveDefault : engineId;
+		String mainDefault = engineProvider != null ? engineProvider.getMainDefaultEngineId() : null;
+		return mainDefault != null && !IEngineProvider.isExternalEngine(mainDefault) ? mainDefault : engineId;
 	}
 
-	/** The engine provider that knows the effective default engine, or null if there is none or more than one. */
+	/** The engine provider that knows the default engine, or null if there is none or more than one. */
 	protected IEngineProvider getEngineProviderForDefault() {
 		return engineProviders != null ? engineProviders.getIfUnique() : null;
 	}
