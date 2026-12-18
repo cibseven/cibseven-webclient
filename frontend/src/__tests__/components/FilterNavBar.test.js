@@ -16,6 +16,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createRouter, createMemoryHistory, RouterLink } from 'vue-router'
+import { flushPromises } from '@vue/test-utils'
 import { mountWithDefaults } from '../support/mountWithDefaults.js'
 import FilterNavBar from '@/components/task/filter/FilterNavBar.vue'
 
@@ -120,6 +121,77 @@ describe('FilterNavBar', () => {
 
     expect(wrapper.vm.$store.dispatch).toHaveBeenCalledWith(action, { filterId: 'f2' })
     expect(router.currentRoute.value.fullPath).toBe('/seven/auth/tasks/f1/t1')
+  })
+
+  describe('the filter remembered for the engine', () => {
+    const config = { ...defaultConfig, taskFilter: { tasksNumber: { enabled: false }, selectedFilterTasksNumber: { enabled: false } } }
+
+    beforeEach(async () => {
+      localStorage.clear()
+      localStorage.setItem('cibseven:engine', 'b')
+      await router.push('/seven/auth/tasks')
+    })
+
+    // After an engine switch the remembered filter can be one of the previous engine
+    it('is ignored when the engine has no filter with its id', async () => {
+      localStorage.setItem('filter:b', JSON.stringify({ id: 'of-engine-a', name: 'Old' }))
+      const wrapper = createWrapper({ config })
+
+      wrapper.vm.selectFilter({})
+      await flushPromises()
+
+      expect(wrapper.vm.$store.state.filter.selected.id).toBe('f1')
+      expect(JSON.parse(localStorage.getItem('filter:b')).id).toBe('f1')
+      expect(router.currentRoute.value.path).toBe('/seven/auth/tasks/f1')
+    })
+
+    it('is selected from the list when the engine has it', async () => {
+      localStorage.setItem('filter:b', JSON.stringify({ id: 'f2', name: 'Stale name' }))
+      const wrapper = createWrapper({ config })
+
+      wrapper.vm.selectFilter({})
+      await flushPromises()
+
+      expect(wrapper.vm.$store.state.filter.selected).toBe(filters[1])
+      expect(router.currentRoute.value.path).toBe('/seven/auth/tasks/f2')
+    })
+
+    it('is not the one remembered for another engine', async () => {
+      localStorage.setItem('filter:a', JSON.stringify({ id: 'f2' }))
+      const wrapper = createWrapper({ config })
+
+      wrapper.vm.selectFilter({})
+      await flushPromises()
+
+      expect(wrapper.vm.$store.state.filter.selected.id).toBe('f1')
+      expect(JSON.parse(localStorage.getItem('filter:a')).id).toBe('f2')
+    })
+
+    it('is ignored when it cannot be read', async () => {
+      localStorage.setItem('filter:b', '{broken')
+      const wrapper = createWrapper({ config })
+
+      wrapper.vm.selectFilter({})
+      await flushPromises()
+
+      expect(wrapper.vm.$store.state.filter.selected.id).toBe('f1')
+    })
+
+    it.each([
+      ['another filter is deleted', 'f2', JSON.stringify({ id: 'f1' })],
+      ['the selected filter is deleted', 'f1', null]
+    ])('is kept only while it exists: %s', async (_, deletedId, remembered) => {
+      localStorage.setItem('filter:b', JSON.stringify({ id: 'f1' }))
+      const wrapper = createWrapper({ config, list: [] })
+      wrapper.vm.$store.dispatch = vi.fn(() => Promise.resolve())
+      wrapper.vm.workingFilter = { id: deletedId, name: 'Gone' }
+
+      wrapper.vm.deleteFilter()
+      await flushPromises()
+
+      expect(wrapper.vm.$store.dispatch).toHaveBeenCalledWith('deleteFilter', { filterId: deletedId })
+      expect(localStorage.getItem('filter:b')).toBe(remembered)
+    })
   })
 
   // Each row's edit and delete buttons follow that row's permissions, not the selected filter's

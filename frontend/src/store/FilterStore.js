@@ -16,6 +16,7 @@
  */
 
 import { FilterService, TaskService } from '@/services.js'
+import { getEngineItem, setEngineItem } from '@/utils/engineStorage.js'
 
 if (localStorage.getItem('filterSettings')) {
   localStorage.removeItem('filterSettings')
@@ -30,6 +31,16 @@ if (typeof settings.reminder !== 'boolean') {
   settings.reminder = false
   settings.dueDate = false
   localStorage.setItem('filterSettings', JSON.stringify(settings))
+}
+
+// Ids of the favorite filters of the selected engine
+function readFavorites() {
+  try {
+    const favorites = JSON.parse(getEngineItem('favoriteFilters') || '[]')
+    return Array.isArray(favorites) ? favorites : []
+  } catch {
+    return []
+  }
 }
 
 const FilterStore = {
@@ -53,8 +64,7 @@ const FilterStore = {
   },
   mutations: {
     setFilters: function(state, params) {
-      let favorites = localStorage.getItem('favoriteFilters') ?
-        JSON.parse(localStorage.getItem('favoriteFilters')) : []
+      let favorites = readFavorites()
       params.filters.forEach(f => {
         if (favorites.includes(f.id)) f.favorite = true
         else f.favorite = false
@@ -64,7 +74,7 @@ const FilterStore = {
           return fl.id === fid
         })
       })
-      localStorage.setItem('favoriteFilters', JSON.stringify(favorites))
+      setEngineItem('favoriteFilters', JSON.stringify(favorites))
       state.list = params.filters
     },
     updateFilter: function(state, params) {
@@ -83,13 +93,11 @@ const FilterStore = {
         return f.id === params.filterId
       })
       state.list[indx].favorite = false
-      let favorites = localStorage.getItem('favoriteFilters')
-      if (favorites) {
-        favorites = JSON.parse(favorites)
-        favorites = favorites.filter(f => {
+      if (getEngineItem('favoriteFilters')) {
+        const favorites = readFavorites().filter(f => {
           return f !== params.filterId
         })
-        localStorage.setItem('favoriteFilters', JSON.stringify(favorites))
+        setEngineItem('favoriteFilters', JSON.stringify(favorites))
       }
     },
     addFavoriteFilter: function(state, params) {
@@ -97,10 +105,9 @@ const FilterStore = {
         return f.id === params.filterId
       })
       state.list[indx].favorite = true
-      const favorites = localStorage.getItem('favoriteFilters') ?
-        JSON.parse(localStorage.getItem('favoriteFilters')) : []
+      const favorites = readFavorites()
       favorites.push(params.filterId)
-      localStorage.setItem('favoriteFilters', JSON.stringify(favorites))
+      setEngineItem('favoriteFilters', JSON.stringify(favorites))
     },
     updateFilterTasksCount: function(state, params) {
       // Update the filter in the list
