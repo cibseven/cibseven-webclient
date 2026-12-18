@@ -195,7 +195,9 @@ public class ProcessProvider extends SevenProviderBase implements IProcessProvid
 		url += tenantId != null ? ("&tenantIdIn=" + tenantId) : "&withoutTenantId=true";
 		Collection<Process> processes = Arrays.asList(((ResponseEntity<Process[]>) doGet(url, Process[].class, user, false)).getBody());		
 
-		if (!lazyLoad.isPresent() || (lazyLoad.isPresent() && !lazyLoad.get())) {
+		// A missing parameter means lazy, as the frontend defaults do. Enriching here costs three
+		// history counts per version, so an unset parameter must not be the expensive case.
+		if (lazyLoad.isPresent() && !lazyLoad.get()) {
 			Map<String, Long> incidentsById = countIncidentsByDefinitionId(key, tenantId, user);
 			for(Process process : processes) {
 				process.setIncidents(incidentsById.getOrDefault(process.getId(), 0L));

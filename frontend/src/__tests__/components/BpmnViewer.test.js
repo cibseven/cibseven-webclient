@@ -1245,7 +1245,8 @@ describe('BpmnViewer - navigateToSubprocess', () => {
     })
   })
 
-  // Without a concrete instance the definition's instance list is the useful destination.
+  // Without a concrete instance the definition's instance list is the useful destination. The tab
+  // is not pinned, so the link follows the configured default tab (CIB7-2969).
   it('should route to the called definition when no instance is known', async () => {
     const push = vi.fn()
     const vm = { $router: { push }, processDefinitionId: 'pd-parent' }
@@ -1255,7 +1256,7 @@ describe('BpmnViewer - navigateToSubprocess', () => {
     expect(push).toHaveBeenCalledWith({
       name: 'process',
       params: { processKey: 'sub', versionIndex: 2 },
-      query: { parentProcessDefinitionId: 'pd-parent', tab: 'instances' }
+      query: { parentProcessDefinitionId: 'pd-parent' }
     })
   })
 })

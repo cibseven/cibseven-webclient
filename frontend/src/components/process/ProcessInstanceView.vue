@@ -29,8 +29,7 @@
                 ...Object.fromEntries(
                   Object.entries($route.query).filter(([key]) => !['tab', 'tenantId', 'parentProcessDefinitionId'].includes(key))
                 ),
-                ...(parentProcess.tenantId ? { tenantId: parentProcess.tenantId } : {}),
-                tab: 'instances'
+                ...(parentProcess.tenantId ? { tenantId: parentProcess.tenantId } : {})
               }
             }"
             class="text-decoration-none d-flex align-items-center fw-bold text-info">
@@ -60,7 +59,6 @@
                 Object.entries($route.query).filter(([key]) => !['tab', 'tenantId'].includes(key))
               ),
               ...(process.tenantId ? { tenantId: process.tenantId } : {}),
-              tab: 'instances',
             }
           }"
           class="text-decoration-none d-flex align-items-center fw-bold text-info">

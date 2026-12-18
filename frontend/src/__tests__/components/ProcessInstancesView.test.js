@@ -47,6 +47,85 @@ describe('ProcessInstancesView', () => {
     })
   })
 
+  // CIB7-2969: opening a definition must not start the whole-history statistics query. The tab the
+  // view opens on is configurable, and the tabs that show no history badges request nothing.
+  describe('defaultTab', () => {
+    const defaultTab = (config, hasPlugin = false) => ProcessInstancesView.computed.defaultTab.call({
+      $root: { config },
+      ProcessInstancesTabsPlugin: hasPlugin ? {} : null
+    })
+
+    it('opens on the historic instances tab when nothing is configured', () => {
+      expect(defaultTab({})).toBe('instances')
+    })
+
+    it('honours a configured built-in tab', () => {
+      expect(defaultTab({ processDefinition: { instances: { defaultTab: 'incidents' } } })).toBe('incidents')
+    })
+
+    // The runtime tab is contributed by the EE tabs plugin, so it is only renderable with one
+    it('honours a tab the tabs plugin contributes', () => {
+      const config = { processDefinition: { instances: { defaultTab: 'instances-runtime' } } }
+      expect(defaultTab(config, true)).toBe('instances-runtime')
+    })
+
+    // Otherwise the content area would stay empty for a tab this build cannot render
+    it('falls back when the configured tab is unknown and no tabs plugin is present', () => {
+      const config = { processDefinition: { instances: { defaultTab: 'instances-runtime' } } }
+      expect(defaultTab(config, false)).toBe('instances')
+    })
+  })
+
+  describe('syncStatisticsForActiveTab', () => {
+    const context = (activeTab, overrides = {}) => ({
+      activeTab,
+      historicStatisticsNeeded: ProcessInstancesView.computed.historicStatisticsNeeded.call({ activeTab }),
+      isInstancesView: activeTab === 'instances',
+      computedFilter: { unfinished: true },
+      clearHistoricActivityStatistics: vi.fn(),
+      syncStatisticsWithInstances: vi.fn(),
+      ...overrides
+    })
+    const sync = ctx => ProcessInstancesView.methods.syncStatisticsForActiveTab.call(ctx)
+
+    it('requests nothing and drops the statistics on the runtime instances tab', () => {
+      const ctx = context('instances-runtime')
+
+      sync(ctx)
+
+      expect(ctx.syncStatisticsWithInstances).not.toHaveBeenCalled()
+      expect(ctx.clearHistoricActivityStatistics).toHaveBeenCalled()
+    })
+
+    // The incidents tab keeps the runtime counts so that every open incident is visible on it
+    it('requests nothing on the incidents tab', () => {
+      const ctx = context('incidents')
+
+      sync(ctx)
+
+      expect(ctx.syncStatisticsWithInstances).not.toHaveBeenCalled()
+      expect(ctx.clearHistoricActivityStatistics).toHaveBeenCalled()
+    })
+
+    // Its table requests them with its own rows, so loading them here too would send the query twice
+    it('leaves the request to the table on the historic instances tab', () => {
+      const ctx = context('instances')
+
+      sync(ctx)
+
+      expect(ctx.syncStatisticsWithInstances).not.toHaveBeenCalled()
+      expect(ctx.clearHistoricActivityStatistics).not.toHaveBeenCalled()
+    })
+
+    it('requests the statistics on a history tab that has no table of its own', () => {
+      const ctx = context('calledProcessDefinitions')
+
+      sync(ctx)
+
+      expect(ctx.syncStatisticsWithInstances).toHaveBeenCalledWith({ unfinished: true })
+    })
+  })
+
   describe('matchedDeepLink', () => {
     it('returns the deep link entry matching the active tab', () => {
       const context = {

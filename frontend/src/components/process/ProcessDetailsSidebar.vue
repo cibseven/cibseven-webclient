@@ -46,8 +46,7 @@
                 ...Object.fromEntries(
                   Object.entries($route.query).filter(([key]) => !['tab', 'tenantId'].includes(key))
                 ),
-                tenantId: version.tenantId ? version.tenantId : undefined,
-                tab: 'instances'
+                tenantId: version.tenantId ? version.tenantId : undefined
               }
             }" class="btn border-0 p-0 d-block">
             <div

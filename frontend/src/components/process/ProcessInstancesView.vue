@@ -26,9 +26,8 @@
             path: `/seven/auth/process/${parentProcess.key}/${parentProcess.version}`,
             query: {
               ...Object.fromEntries(
-                Object.entries($route.query).filter(([key]) => key !== 'parentProcessDefinitionId')
-              ),
-              tab: 'instances'
+                Object.entries($route.query).filter(([key]) => !['tab', 'parentProcessDefinitionId'].includes(key))
+              )
             }
           }"
           class="text-decoration-none d-flex align-items-center fw-bold text-info">
@@ -182,6 +181,16 @@ import { getDeepLinkEntries, processDefinitionDeepLinkParams } from '@/utils/dee
 import { mapGetters, mapActions } from 'vuex'
 import SearchInput from '@/components/common-components/SearchInput.vue'
 
+// Tabs that show runtime data only. The diagram's history badges are not shown on them, and the
+// historic activity statistics behind those badges aggregate over the whole history of the
+// definition, so the request is deferred until a tab that needs it becomes active.
+//
+// The incidents tab is one of them so that its diagram counts every open incident. Taken from the
+// history those counts answer for a slice of the process instances - all of them only at the cost
+// of the whole-history request - and an incident the operator cannot see on the tab they opened to
+// find it is worse than a missing finished count.
+const RUNTIME_ONLY_TABS = ['instances-runtime', 'incidents']
+
 export default {
   name: 'ProcessInstancesView',
   components: { InstancesTable, JobDefinitionsTable, BpmnViewer, MultisortModal,
@@ -213,7 +222,7 @@ export default {
       sortByDefaultKey: 'startTime',
       sorting: false,
       sortDesc: true,
-      defaultTab: 'instances'
+      statisticsSyncScheduled: false
     }
   },
   watch: {
@@ -222,9 +231,6 @@ export default {
       handler: async function(newId, oldId) {
         if (newId && newId !== oldId) {
           this.clearHistoricActivityStatistics()
-          if (!this.isInstancesView) {
-            this.syncStatisticsWithInstances(this.computedFilter)
-          }
           await this.loadStaticCalledProcessDefinitions({ processDefinitionId: this.process.id })
           ProcessService.fetchDiagram(newId).then(response => {
             this.$refs.diagram.showDiagram(response.bpmn20Xml, this.selectedActivityId).then(() => this.restoreViewboxIfSaved())
@@ -233,7 +239,11 @@ export default {
         }
         this.clearActivitySelection()
         this.changeTab({ id: this.$route.query.tab || this.defaultTab })
+        this.scheduleStatisticsSync()
       }
+    },
+    activeTab: function() {
+      this.scheduleStatisticsSync()
     },
     parentProcess: {
       handler: function(newVal) {
@@ -247,10 +257,10 @@ export default {
     }
   },
   mounted: function() {
+    // Drop what the previous view left in the store - a single instance's statistics, when we
+    // arrived from the instance view - before deciding what this tab needs.
     this.clearHistoricActivityStatistics()
-    if (!this.isInstancesView) {
-      this.syncStatisticsWithInstances(this.computedFilter)
-    }
+    this.scheduleStatisticsSync()
     this.loadStaticCalledProcessDefinitions({ processDefinitionId: this.process.id })
     ProcessService.fetchDiagram(this.process.id).then(response => {
       setTimeout(() => {
@@ -260,6 +270,27 @@ export default {
     })
   },
   computed: {
+    /**
+     * The tab the view opens on when the URL names none. Configurable, because the tab that is
+     * cheapest to open differs per installation: EE adds a runtime instance list and sets it here,
+     * while an installation without that tab stays on the historic one.
+     *
+     * A configured tab that this build cannot render would leave the content area empty, so it is
+     * only honoured when a tabs plugin is present - that plugin is what contributes the extra tab.
+     */
+    defaultTab: function() {
+      const configured = this.$root.config?.processDefinition?.instances?.defaultTab
+      if (!configured) return 'instances'
+      if (RESERVED_TAB_IDS.includes(configured) || this.ProcessInstancesTabsPlugin) return configured
+      return 'instances'
+    },
+    /**
+     * Whether the active tab shows history badges on the diagram. False means nothing requests the
+     * historic activity statistics, which is the whole-history query this view used to fire on open.
+     */
+    historicStatisticsNeeded: function() {
+      return !RUNTIME_ONLY_TABS.includes(this.activeTab)
+    },
     unfinishedFilter: {
     get: function() {
       return this.filter?.unfinished ?? false
@@ -405,6 +436,37 @@ export default {
       this.loadHistoricActivityStatisticsForInstances({ processDefinitionId: this.process.id, filter})
       // Running tokens and open incidents come from runtime, so they must refresh together with history
       this.loadStatistics(this.process)
+    },
+    /**
+     * Decides in one place what the active tab needs, so that a tab switch, a version switch and
+     * the first mount cannot disagree - the single sync point CIB7-1895 gave ProcessDefinitionView.
+     *
+     * The active tab changes several times within one tick on the way into this view: tabUrlMixin
+     * assigns it in created(), a tabs plugin may redirect from its own mounted() - which runs
+     * before ours, being a child - and the process.id watcher re-reads it from the URL. Acting on
+     * an intermediate value would fire the whole-history request for a tab that is about to be
+     * replaced, which is exactly what deferring it is meant to avoid, so the decision waits one
+     * tick, by which point the tab has settled.
+     */
+    scheduleStatisticsSync: function() {
+      if (this.statisticsSyncScheduled) return
+      this.statisticsSyncScheduled = true
+      this.$nextTick(() => {
+        this.statisticsSyncScheduled = false
+        this.syncStatisticsForActiveTab()
+      })
+    },
+    /**
+     * The instances tab is left out on purpose: its table requests the statistics together with its
+     * own rows (`@load-statistics`), so loading them here as well would send the query twice.
+     */
+    syncStatisticsForActiveTab: function() {
+      if (!this.historicStatisticsNeeded) {
+        this.clearHistoricActivityStatistics()
+        return
+      }
+      if (this.isInstancesView) return
+      this.syncStatisticsWithInstances(this.computedFilter)
     },
     onInput: debounce(800, function(freeText) {
       this.$emit('filter-instances', {

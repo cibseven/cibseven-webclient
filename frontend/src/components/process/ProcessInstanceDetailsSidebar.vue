@@ -194,7 +194,6 @@ export default {
                 Object.entries(this.$route.query).filter(([key]) => !['tab', 'tenantId'].includes(key))
               ),
               ...(this.processDefinition.tenantId ? { tenantId: this.processDefinition.tenantId } : {}),
-              tab: 'instances',
             }
           }
 

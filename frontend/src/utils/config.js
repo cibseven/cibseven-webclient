@@ -88,6 +88,23 @@ const DEFAULT_CONFIG = {
       interval: 0
     }
   },
+  // Whether the version list is fetched without its history counts. The value has to be the same
+  // here, in config.json, in the services default and in the backend: a deployment whose config.json
+  // leaves the key out would otherwise fall back to loading the whole history of every version.
+  lazyLoadHistory: true,
+  processDefinition: {
+    instances: {
+      // The tab the process definition view opens on. A configured tab that the installation does
+      // not have falls back to the first one, so CE keeps working with an EE-only tab configured.
+      defaultTab: 'instances',
+      // The criteria the instance list and the diagram statistics start from. Date criteria may be
+      // relative ('now-14d'); they are resolved per request, never stored resolved.
+      defaultQuery: { unfinished: true },
+      // Whether the user's last query is restored on the next visit, or every visit starts
+      // from defaultQuery.
+      rememberLastQuery: true
+    }
+  },
   layout: {
     showPopoverHowToAssign: true,
     showBusinessKey: true,

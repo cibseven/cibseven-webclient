@@ -212,8 +212,15 @@ describe('ProcessService special cases', () => {
   })
 
   describe('findProcessVersionsByDefinitionKey', () => {
-    it('should default lazyLoad to false', () => {
+    // Guards the value against drifting back: a caller that passes nothing must not be the one
+    // that makes the backend count the history of every version (CIB7-2969).
+    it('should default lazyLoad to true', () => {
       ProcessService.findProcessVersionsByDefinitionKey('invoice')
+      expect(axios.get).toHaveBeenCalledWith(`${BASE}/process/process-definition/versions/invoice?lazyLoad=true`)
+    })
+
+    it('should send the explicit lazyLoad=false of a caller that wants the counts', () => {
+      ProcessService.findProcessVersionsByDefinitionKey('invoice', null, false)
       expect(axios.get).toHaveBeenCalledWith(`${BASE}/process/process-definition/versions/invoice?lazyLoad=false`)
     })
 

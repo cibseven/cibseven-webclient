@@ -805,7 +805,6 @@ export default {
           },
           query: {
             parentProcessDefinitionId: this.processDefinitionId,
-            tab: 'instances',
           }
         })
       }

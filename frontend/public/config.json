@@ -238,6 +238,13 @@
 	"automaticallyOpenTask": false,
 	"pauseButtonTime": 5000,
 	"lazyLoadHistory": true,
+	"processDefinition": {
+		"instances": {
+			"defaultTab": "instances",
+			"defaultQuery": { "unfinished": true },
+			"rememberLastQuery": true
+		}
+	},
 	"notifications": {
 		"tasks": {
 			"enabled": false,

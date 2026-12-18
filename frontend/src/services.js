@@ -127,7 +127,9 @@ const ProcessService = {
     if (tenantId) url += `?tenantId=${tenantId}`
     return axios.get(url)
   },
-  findProcessVersionsByDefinitionKey: function(key, tenantId, lazyLoad = false) {
+  // lazyLoad defaults to true, as config.json, DEFAULT_CONFIG and the backend do: a caller that
+  // passes nothing must not be the one that loads the history counts of every version.
+  findProcessVersionsByDefinitionKey: function(key, tenantId, lazyLoad = true) {
     let url = `${getServicesBasePath()}/process/process-definition/versions/${key}?lazyLoad=${lazyLoad}`
     if (tenantId) url += `&tenantId=${tenantId}`
     return axios.get(url)
