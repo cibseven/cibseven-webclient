@@ -86,6 +86,42 @@ createStoreTestSuite('FilterStore', FilterStore, {
         expect(JSON.parse(localStorage.getItem(FAVORITES_KEY))).toEqual(['f-1'])
       })
 
+      // Pruning used to drop the favorites of the other engine, since filter ids differ per engine
+      it('should keep the favorites of each engine apart', () => {
+        const state = getState()
+        localStorage.setItem('cibseven:engine', 'a')
+        localStorage.setItem(`${FAVORITES_KEY}:a`, JSON.stringify(['a-1']))
+
+        localStorage.setItem('cibseven:engine', 'b')
+        mutation(state, { filters: [filter({ id: 'b-1' })] })
+        localStorage.setItem('cibseven:engine', 'a')
+        mutation(state, { filters: [filter({ id: 'a-1' })] })
+
+        expect(state.list[0].favorite).toBe(true)
+        expect(JSON.parse(localStorage.getItem(`${FAVORITES_KEY}:a`))).toEqual(['a-1'])
+        expect(JSON.parse(localStorage.getItem(`${FAVORITES_KEY}:b`))).toEqual([])
+      })
+
+      it('should take over the favorites stored before they were kept per engine', () => {
+        const state = getState()
+        localStorage.setItem(FAVORITES_KEY, JSON.stringify(['f-1']))
+        localStorage.setItem('cibseven:engine', 'a')
+
+        mutation(state, { filters: [filter({ id: 'f-1' })] })
+
+        expect(state.list[0].favorite).toBe(true)
+        expect(JSON.parse(localStorage.getItem(`${FAVORITES_KEY}:a`))).toEqual(['f-1'])
+      })
+
+      it.each(['{broken', '{"f-1":true}'])('should ignore stored favorites that are not a list: %s', stored => {
+        const state = getState()
+        localStorage.setItem(FAVORITES_KEY, stored)
+
+        mutation(state, { filters: [filter()] })
+
+        expect(state.list[0].favorite).toBe(false)
+      })
+
       it('should cope with no favorites stored at all', () => {
         const state = getState()
 
