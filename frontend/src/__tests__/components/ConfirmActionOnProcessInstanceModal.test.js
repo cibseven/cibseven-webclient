@@ -22,7 +22,8 @@ import ConfirmActionOnProcessInstanceModal from '@/components/process/modals/Con
 
 // With the real ConfirmDialog, BModal and Bootstrap: BModal moves its element to <body> and does not
 // remove it on unmount, so these tests check what stays in <body>. In jsdom, Bootstrap ends its
-// transitions with a short timer, hence the waitFor.
+// transitions with a short timer, hence the waitFor. A dialog counts as shown once Bootstrap says so:
+// it adds the show class when the transition starts, but ignores hide() until it ends.
 
 const INSTANCE = { id: 'pi-1', state: 'ACTIVE', startTime: '2026-12-01T10:00:00.000+0100' }
 
@@ -51,7 +52,9 @@ function createRow() {
 }
 
 const modals = () => document.body.querySelectorAll('.modal')
-const isShown = (element) => element.classList.contains('show')
+const shownModals = new WeakSet()
+document.addEventListener('shown.bs.modal', ({ target }) => shownModals.add(target))
+const isShown = (element) => shownModals.has(element)
 const button = (text) => [...document.body.querySelectorAll('.modal button')].find(b => b.textContent.trim() === text)
 
 describe('ConfirmActionOnProcessInstanceModal.vue', () => {
@@ -123,7 +126,7 @@ describe('ConfirmActionOnProcessInstanceModal.vue', () => {
     await wrapper.vm.$refs.confirm.show({ ok: vi.fn(), instance: INSTANCE, message: 'Stop it?' })
     const [modal] = modals()
     await vi.waitFor(() => expect(isShown(modal)).toBe(true))
-    modal.addEventListener('hidden.bs.modal', () => { wrapper.setProps({ shown: false }) }, { once: true })
+    modal.addEventListener('hidden.bs.modal', () => { wrapper?.setProps({ shown: false }) }, { once: true })
     button('confirm.cancel').click()
     await vi.waitFor(() => expect(wrapper.find('.row-content').exists()).toBe(false))
     expect(modals()).toHaveLength(0)
