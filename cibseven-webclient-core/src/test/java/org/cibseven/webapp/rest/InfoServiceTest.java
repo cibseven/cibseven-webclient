@@ -79,6 +79,17 @@ public class InfoServiceTest {
 		assertTrue(infoService.getConfig(null).get("pluginsEnabled").asBoolean());
 	}
 
+	@Test
+	public void testGetConfig_reportsThePageAfterAnEngineSwitch() {
+		EngineConfiguration config = new EngineConfiguration("default", "full", true, false, -1, true);
+		when(bpmProvider.getEffectiveDefaultEngineConfiguration()).thenReturn(config);
+
+		assertEquals("keep", infoService.getConfig(null).get("engineSwitchNavigation").asString());
+
+		properties.getEngineSwitch().setNavigation(SevenWebclientProperties.EngineSwitch.Navigation.START);
+		assertEquals("start", infoService.getConfig(null).get("engineSwitchNavigation").asString());
+	}
+
 	private ObjectNode configWithEngineSwitch(Boolean engineSwitch, boolean modelerProperty) {
 		EngineConfiguration config = new EngineConfiguration("default", "full", true, false, -1, true);
 		config.setWebclientExtensionsEnabled(engineSwitch);

@@ -62,6 +62,7 @@ import {
   restoreTokenForEngine 
 } from '@/utils/engineTokens.js'
 import { getUserInitials } from '@/utils/user.js'
+import { engineSwitchTarget } from '@/utils/engineSwitch.js'
 import NavCluster from '@/components/common-components/navigation/NavCluster.vue'
 import NavMobileMenu from '@/components/common-components/navigation/NavMobileMenu.vue'
 
@@ -269,22 +270,22 @@ export default {
         storeTokenForEngine(previousEngine)
       }
       
+      const target = engineSwitchTarget(this.$router, this.$route, this.$root.config?.engineSwitchNavigation)
       this.selectedEngine = engineIdentifier
       localStorage.setItem(ENGINE_STORAGE_KEY, engineIdentifier)
-      
-      // Check if we have a cached token for the new engine
+
       if (hasTokenForEngine(engineIdentifier)) {
-        // Restore the cached token for the new engine
         restoreTokenForEngine(engineIdentifier)
-        // Change the URL to the start page first, then force a full reload
-        // This ensures the app reinitializes with the correct engine context and URL
-        window.location.hash = '#/seven/auth/start-configurable'
-        window.location.reload()
+        window.location.hash = `#${target}`
       } else {
-        // No cached token, need to logout and re-authenticate. logout() navigates to
-        // the start page before reloading, so login won't return to the old engine's page.
-        this.logout()
+        // The new engine needs a login. Nobody logs out: the previous engine's token stays cached,
+        // only the active one goes, and the login returns to the page.
+        sessionStorage.removeItem('token')
+        localStorage.removeItem('token')
+        window.location.hash = `#/seven/login?nextUrl=${encodeURIComponent(target)}`
       }
+      // Set the hash before the reload, which starts the app again with the new engine
+      window.location.reload()
     }
   }
 }
