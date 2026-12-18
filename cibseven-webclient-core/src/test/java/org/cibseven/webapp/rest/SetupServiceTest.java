@@ -200,14 +200,14 @@ public class SetupServiceTest {
 			assertEquals("/engine-rest/engine/other/setup/status", engineRest.takeRequest().getPath());
 		}
 
-		/** The engine named "default" in any case, like IEngineProvider.isNamedDefaultEngine. */
+		/** Case-sensitive like the engine: "Default" is an engine of its own, not the one named "default". */
 		@Test
-		void status_namingDefaultInAnotherCase_asksTheEngineNamedDefault() throws InterruptedException {
+		void status_namingDefaultInAnotherCase_asksThatEngine() throws InterruptedException {
 			setupStatus(false);
 
 			assertFalse(service.requiresSetup("Default"));
 
-			assertEquals("/engine-rest/setup/status", engineRest.takeRequest().getPath());
+			assertEquals("/engine-rest/engine/Default/setup/status", engineRest.takeRequest().getPath());
 		}
 
 		@Test

@@ -37,12 +37,13 @@ public interface IEngineProvider {
 	}
 
 	/**
-	 * Whether the given reference points to the engine literally named "default".
-	 * This is distinct from {@link #isEngineUnspecified(String)}: it requires the explicit name
-	 * "default"
+	 * Whether the given name is exactly "default", the engine served at the engine-rest base path.
+	 * Case-sensitive like the engine, which keeps engine names as given: an engine named "Default"
+	 * is served under /engine/Default. Distinct from {@link #isEngineUnspecified(String)}: no name is
+	 * not the name "default".
 	 */
 	public static boolean isNamedDefaultEngine(String engine) {
-		return ENGINE_NAME_DEFAULT.equalsIgnoreCase(engine);
+		return ENGINE_NAME_DEFAULT.equals(engine);
 	}
 
 	public static boolean isExternalEngine(String engine) {
@@ -56,11 +57,26 @@ public interface IEngineProvider {
 	 * uses when none is specified: the engine named "default" if present, otherwise the first available engine.
 	 */
 	public default EngineConfiguration getEffectiveDefaultEngineConfiguration() {
-		return getEffectiveDefaultEngineId() == null ? null : getEngineConfiguration(getEffectiveDefaultEngineId());
+		String engineId = getEffectiveDefaultEngineId();
+		return engineId == null ? null : getEngineConfiguration(engineId);
 	}
 
 	public default String getEffectiveDefaultEngineId() {
-		Collection<Engine> engines = getProcessEngineDefinitions();
+		return effectiveDefaultEngineId(getProcessEngineDefinitions());
+	}
+
+	/**
+	 * The engine a request without an engine reaches: the effective default among the engines of the
+	 * main engine-rest only, or null if it lists none. Requests without an engine stay on the main
+	 * engine-rest, as other code such as the embedded form URL assumes, so the other servers are not asked.
+	 */
+	public default String getMainDefaultEngineId() {
+		return effectiveDefaultEngineId(getProcessEngineDefinitions().stream()
+			.filter(engine -> !isExternalEngine(engine.getId())).toList());
+	}
+
+	/** The engine named "default" if present, otherwise the first engine; null if there is none. */
+	public static String effectiveDefaultEngineId(Collection<Engine> engines) {
 		String effectiveDefaultEngineId = null;
 		for (Engine engine : engines) {
 			if (IEngineProvider.isNamedDefaultEngine(engine.getName())) {

@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -90,27 +91,124 @@ public class EngineProviderTest {
 	}
 
 	@Test
-	public void testGetEngineConfiguration_withNullName_callsDefaultUrl() throws InterruptedException {
-		mockWebServer.enqueue(new MockResponse()
-				.setBody(ENGINE_CONFIG_JSON)
-				.addHeader("Content-Type", "application/json"));
+	public void testGetEngineConfiguration_withNullName_asksTheEngineNamedDefault() throws InterruptedException {
+		enqueueJson("[{\"name\":\"other\"},{\"name\":\"default\"}]");
+		enqueueJson(ENGINE_CONFIG_JSON);
+
+		assertNotNull(provider.getEngineConfiguration(null));
+
+		assertEquals("/engine-rest/engine", mockWebServer.takeRequest().getPath());
+		assertEquals("/engine-rest/configuration", mockWebServer.takeRequest().getPath());
+	}
+
+	/** Without an engine named "default" the base path reaches no engine: ask the effective default engine. */
+	@Test
+	public void testGetEngineConfiguration_withEmptyName_andNoEngineNamedDefault_asksTheFirstEngine() throws InterruptedException {
+		enqueueJson("[{\"name\":\"beta\"},{\"name\":\"alpha\"}]");
+		enqueueJson(ENGINE_CONFIG_JSON);
+
+		assertNotNull(provider.getEngineConfiguration(""));
+
+		assertEquals("/engine-rest/engine", mockWebServer.takeRequest().getPath());
+		assertEquals("/engine-rest/engine/alpha/configuration", mockWebServer.takeRequest().getPath());
+	}
+
+	/** The effective default engine is looked up once, then every request without an engine reuses it. */
+	@Test
+	public void testGetEngineConfiguration_withoutName_listsTheEnginesOnce() throws InterruptedException {
+		enqueueJson("[{\"name\":\"alpha\"}]");
+		enqueueJson(ENGINE_CONFIG_JSON);
+		enqueueJson(ENGINE_CONFIG_JSON);
+
+		provider.getEngineConfiguration(null);
+		provider.getEngineConfiguration(null);
+
+		assertEquals("/engine-rest/engine", mockWebServer.takeRequest().getPath());
+		assertEquals("/engine-rest/engine/alpha/configuration", mockWebServer.takeRequest().getPath());
+		assertEquals("/engine-rest/engine/alpha/configuration", mockWebServer.takeRequest().getPath());
+	}
+
+	/** No engine can be listed: the base path, as before. */
+	@Test
+	public void testGetEngineConfiguration_withoutName_andNoEngineListed_callsTheBasePath() throws InterruptedException {
+		enqueueJson("[]");
+		enqueueJson(ENGINE_CONFIG_JSON);
 
 		provider.getEngineConfiguration(null);
 
-		RecordedRequest request = mockWebServer.takeRequest();
-		assertEquals("/engine-rest/configuration", request.getPath());
+		assertEquals("/engine-rest/engine", mockWebServer.takeRequest().getPath());
+		assertEquals("/engine-rest/configuration", mockWebServer.takeRequest().getPath());
 	}
 
+	/** An engine named "default" deployed later is found once the main default has been kept a minute. */
 	@Test
-	public void testGetEngineConfiguration_withEmptyName_callsDefaultUrl() throws InterruptedException {
-		mockWebServer.enqueue(new MockResponse()
-				.setBody(ENGINE_CONFIG_JSON)
-				.addHeader("Content-Type", "application/json"));
+	public void testGetMainDefaultEngineId_isListedAgainAfterAMinute() throws InterruptedException {
+		AtomicLong now = new AtomicLong(1_000);
+		provider.clock = now::get;
+		enqueueJson("[{\"name\":\"alpha\"}]");
+		enqueueJson("[{\"name\":\"alpha\"},{\"name\":\"default\"}]");
 
-		provider.getEngineConfiguration("");
+		assertEquals("alpha", provider.getMainDefaultEngineId());
+		now.addAndGet(EngineProvider.MAIN_DEFAULT_KEPT_MILLIS - 1);
+		assertEquals("alpha", provider.getMainDefaultEngineId());
+		now.incrementAndGet();
+		assertEquals("default", provider.getMainDefaultEngineId());
 
-		RecordedRequest request = mockWebServer.takeRequest();
-		assertEquals("/engine-rest/configuration", request.getPath());
+		assertEquals(2, mockWebServer.getRequestCount());
+	}
+
+	/** An engine-rest that lists no engine, e.g. while it is down, is not listed again for every request, but soon. */
+	@Test
+	public void testGetMainDefaultEngineId_noEngine_isListedAgainAfterAFewSeconds() throws InterruptedException {
+		AtomicLong now = new AtomicLong(1_000);
+		provider.clock = now::get;
+		mockWebServer.enqueue(new MockResponse().setResponseCode(503));
+		enqueueJson("[{\"name\":\"alpha\"}]");
+
+		assertNull(provider.getMainDefaultEngineId());
+		now.addAndGet(EngineProvider.NO_MAIN_DEFAULT_KEPT_MILLIS - 1);
+		assertNull(provider.getMainDefaultEngineId());
+		now.incrementAndGet();
+		assertEquals("alpha", provider.getMainDefaultEngineId());
+
+		assertEquals(2, mockWebServer.getRequestCount());
+	}
+
+	/**
+	 * A request without an engine lists only the main engine-rest: another server, slow or with an engine
+	 * named "default", neither holds it up nor takes it elsewhere.
+	 */
+	@Test
+	public void testGetEngineConfiguration_withoutName_doesNotListTheOtherEngineRestServers() throws InterruptedException {
+		EngineRestSource additional = new EngineRestSource();
+		additional.setUrl("http://127.0.0.1:" + mockWebServer.getPort() + "/");
+		additional.setPath("other-rest");
+		provider.properties.getEngineRest().getAdditionalEngineRest().add(additional);
+		enqueueJson("[{\"name\":\"alpha\"}]");
+		enqueueJson(ENGINE_CONFIG_JSON);
+
+		assertNotNull(provider.getEngineConfiguration(null));
+
+		assertEquals("/engine-rest/engine", mockWebServer.takeRequest().getPath());
+		assertEquals("/engine-rest/engine/alpha/configuration", mockWebServer.takeRequest().getPath());
+		assertEquals(2, mockWebServer.getRequestCount());
+	}
+
+	/** Case-sensitive like the engine: "Default" is an engine of its own, under /engine/Default. */
+	@Test
+	public void testGetEngineConfiguration_withDefaultInAnotherCase_includesEngineInUrl() throws InterruptedException {
+		enqueueJson(ENGINE_CONFIG_JSON);
+		enqueueJson(ENGINE_CONFIG_JSON);
+
+		provider.getEngineConfiguration("Default");
+		provider.getEngineConfiguration("http://localhost:" + mockWebServer.getPort() + "|/engine-rest|DEFAULT");
+
+		assertEquals("/engine-rest/engine/Default/configuration", mockWebServer.takeRequest().getPath());
+		assertEquals("/engine-rest/engine/DEFAULT/configuration", mockWebServer.takeRequest().getPath());
+	}
+
+	private void enqueueJson(String body) {
+		mockWebServer.enqueue(new MockResponse().setBody(body).addHeader("Content-Type", "application/json"));
 	}
 
 	@Test
