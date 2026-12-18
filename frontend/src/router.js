@@ -192,7 +192,7 @@ const appRoutes = [
           { path: 'builder', name: 'builderHome', beforeEnter: modelerGuard, component: BuilderStartView, meta: { title: 'start.builder.title' } },
 
           // Modeler
-          { path: 'modeler/:diagramId?', name: 'modeler', beforeEnter: modelerGuard, component: ModelerView, meta: { title: 'start.modeler.title' } },
+          { path: 'modeler/:diagramId?', name: 'modeler', beforeEnter: modelerGuard, component: ModelerView, meta: { title: 'start.modeler.title', engineSwitch: 'keep' } },
 
           {
             path: 'account/:userId', name: 'account', component: ProfileUser,
@@ -219,7 +219,7 @@ const appRoutes = [
 
           // Tasks in active processes
           {
-            path: 'task/:taskId', name: 'task-id',
+            path: 'task/:taskId', name: 'task-id', meta: { engineSwitch: '/seven/auth/tasks' },
             beforeEnter: [
               permissionsGuard('tasklist'),
               redirectToTask,
@@ -227,6 +227,7 @@ const appRoutes = [
           },
           {
             path: 'tasks', name: 'tasks', beforeEnter: permissionsGuard('tasklist'), component: TasksView,
+            meta: { engineSwitch: '/seven/auth/tasks' },
             children: [
               { path: ':filterId/:taskId?', name: 'tasklist', component: TaskView }
             ]
@@ -241,7 +242,7 @@ const appRoutes = [
           { path: 'processes/list', name: 'processManagement', beforeEnter: permissionsGuard('cockpit'), component: ProcessListView },
           // process definition by id redirect
           {
-            path: 'processes/definition/:definitionId?', name: 'process-definition-id',
+            path: 'processes/definition/:definitionId?', name: 'process-definition-id', meta: { engineSwitch: '/seven/auth/processes/list' },
             beforeEnter: [
               permissionsGuard('cockpit'),
               redirectToProcessDefinition,
@@ -249,7 +250,7 @@ const appRoutes = [
           },
           // process instance by id redirect
           {
-            path: 'processes/instance/:instanceId?', name: 'process-instance-id',
+            path: 'processes/instance/:instanceId?', name: 'process-instance-id', meta: { engineSwitch: '/seven/auth/processes/list' },
             beforeEnter: [
               permissionsGuard('cockpit'),
               (to, from) => redirectToProcessInstance(router, to, from),
@@ -268,6 +269,7 @@ const appRoutes = [
           },
           {
             path: 'process/:processKey/:versionIndex?/:instanceId?', name: 'process', beforeEnter: permissionsGuard('cockpit'),
+            meta: { engineSwitch: '/seven/auth/processes/list' },
             component: ProcessView, props: route => ({
               processKey: route.params.processKey,
               versionIndex: route.params.versionIndex,
@@ -281,6 +283,7 @@ const appRoutes = [
           {
             path: 'decision/:decisionKey',
             name: 'decision',
+            meta: { engineSwitch: '/seven/auth/decisions/list' },
             beforeEnter: permissionsGuard('cockpit'),
             component: DecisionView,
             props: route => ({
@@ -299,6 +302,7 @@ const appRoutes = [
           },
           {
             path: 'deployments/:deploymentId?', name: 'deployments', beforeEnter: permissionsGuard('cockpit'),
+            meta: { engineSwitch: '/seven/auth/deployments' },
             component: DeploymentsView, props: route => ({
               deploymentId: route.params.deploymentId
             })
@@ -321,19 +325,19 @@ const appRoutes = [
               },
               { path: 'users', name: 'adminUsers', beforeEnter: permissionsGuard('usersManagement', 'user'), component: AdminUsers },
               {
-                path: 'user/:userId', name: 'adminUser',
+                path: 'user/:userId', name: 'adminUser', meta: { engineSwitch: '/seven/auth/admin/users' },
                 beforeEnter: permissionsGuard('usersManagement', 'user'), component: ProfileUser,
                 props: () => ({ editMode: true }),
                 redirect: redirectToProfileTab('profile'), children: profileTabRoutes('adminUser', USER_TABS)
               },
               { path: 'groups', name: 'adminGroups', beforeEnter: permissionsGuard('groupsManagement', 'group'), component: AdminGroups },
               {
-                path: 'group/:groupId', name: 'adminGroup', beforeEnter: permissionsGuard('groupsManagement', 'group'), component: ProfileGroup,
+                path: 'group/:groupId', name: 'adminGroup', meta: { engineSwitch: '/seven/auth/admin/groups' }, beforeEnter: permissionsGuard('groupsManagement', 'group'), component: ProfileGroup,
                 redirect: redirectToProfileTab('information'), children: profileTabRoutes('adminGroup', GROUP_TABS)
               },
               // Tenants
               { path: 'tenants', name: 'adminTenants', beforeEnter: permissionsGuard('tenantsManagement', 'tenant'), component: TenantsView },
-              { path: 'tenant/:tenantId', name: 'adminTenant', beforeEnter: permissionsGuard('tenantsManagement', 'tenant'), component: EditTenant },
+              { path: 'tenant/:tenantId', name: 'adminTenant', meta: { engineSwitch: '/seven/auth/admin/tenants' }, beforeEnter: permissionsGuard('tenantsManagement', 'tenant'), component: EditTenant },
               // System
               {
                 path: 'system', redirect: '/seven/auth/admin/system/system-diagnostics', name: 'adminSystem', component: SystemView,
@@ -348,7 +352,7 @@ const appRoutes = [
                 path: 'authorizations', name: 'authorizations',
                 beforeEnter: permissionsGuard('authorizationsManagement', 'authorization'), component: AdminAuthorizations,
                 children: [
-                  { path: ':resourceTypeId/:resourceTypeKey', name: 'authorizationType', component: AdminAuthorizationsTable }
+                  { path: ':resourceTypeId/:resourceTypeKey', name: 'authorizationType', component: AdminAuthorizationsTable, meta: { engineSwitch: 'keep' } }
                 ]
               }
             ]

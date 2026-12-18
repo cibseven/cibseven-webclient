@@ -20,9 +20,11 @@ import { i18n } from '@/i18n'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import CIBHeaderFlow from '@/components/common-components/CIBHeaderFlow.vue'
+import { appRoutes, createAppRouter } from '@/router.js'
 
 // Mock EngineService
-vi.mock('@/services.js', () => ({
+vi.mock('@/services.js', async (importOriginal) => ({
+  ...await importOriginal(),
   EngineService: {
     getEngines: vi.fn(() => Promise.resolve([{ name: 'default' }]))
   }
@@ -36,7 +38,7 @@ vi.mock('@/utils/engineTokens.js', () => ({
   restoreTokenForEngine: vi.fn()
 }))
 
-const createWrapper = (props = {}, slots = {}) => {
+const createWrapper = (props = {}, slots = {}, mocks = {}, config = {}) => {
   return mount(CIBHeaderFlow, {
     slots,
     props: {
@@ -48,7 +50,7 @@ const createWrapper = (props = {}, slots = {}) => {
       mixins: [{
         data() {
           return {
-            config: { productNamePageTitle: 'CIB seven' }
+            config: { productNamePageTitle: 'CIB seven', ...config }
           }
         }
       }],
@@ -59,6 +61,7 @@ const createWrapper = (props = {}, slots = {}) => {
       mocks: {
         $t: (msg) => msg,
         $te: () => true,
+        ...mocks
       },
       plugins: [i18n],
       stubs: {
@@ -286,42 +289,70 @@ describe('CIBHeaderFlow.vue', () => {
       expect(engineTokensMock.storeTokenForEngine).toHaveBeenCalledWith('engine1')
     })
 
-    it('should restore cached token when switching to engine with cached token', async () => {
-      wrapper = createWrapper()
-      wrapper.vm.selectedEngine = 'engine1'
-      localStorage.setItem('token', 'old-token')
-      
-      // Mock hasTokenForEngine to return true (cached token exists)
-      engineTokensMock.hasTokenForEngine.mockReturnValue(true)
-      engineTokensMock.restoreTokenForEngine.mockReturnValue('cached-token')
-      
-      // Mock window.location (restored by afterEach)
-      delete window.location
-      window.location = {
-        hash: '',
-        reload: vi.fn()
+    describe('switching engines', () => {
+      const router = createAppRouter(appRoutes)
+      const mountAt = (path, { cached = false, navigation } = {}) => {
+        engineTokensMock.hasTokenForEngine.mockReturnValue(cached)
+        wrapper = createWrapper({}, {}, { $router: router, $route: router.resolve(path) },
+          navigation ? { engineSwitchNavigation: navigation } : {})
+        wrapper.vm.selectedEngine = 'engine1'
+      }
+      const switchEngine = () => {
+        // Mock window.location (restored by afterEach)
+        delete window.location
+        window.location = { hash: '', reload: vi.fn() }
+        wrapper.vm.selectEngine('engine2')
+      }
+      const switchFrom = (path, options) => {
+        mountAt(path, options)
+        switchEngine()
       }
 
-      wrapper.vm.selectEngine('engine2')
+      it('stays on the page when the other engine has a cached token', () => {
+        switchFrom('/seven/auth/processes/list?tab=active', { cached: true })
 
-      expect(engineTokensMock.restoreTokenForEngine).toHaveBeenCalledWith('engine2')
-      expect(window.location.hash).toBe('#/seven/auth/start-configurable')
-      expect(window.location.reload).toHaveBeenCalled()
-    })
+        expect(engineTokensMock.restoreTokenForEngine).toHaveBeenCalledWith('engine2')
+        expect(localStorage.getItem('cibseven:engine')).toBe('engine2')
+        expect(window.location.hash).toBe('#/seven/auth/processes/list?tab=active')
+        expect(window.location.reload).toHaveBeenCalled()
+      })
 
-    it('should call logout when no cached token exists for new engine', async () => {
-      wrapper = createWrapper()
-      wrapper.vm.selectedEngine = 'engine1'
-      localStorage.setItem('token', 'old-token')
+      it('goes from the page of an object of the previous engine to its list', () => {
+        switchFrom('/seven/auth/process/invoice/2/i-1', { cached: true })
 
-      engineTokensMock.hasTokenForEngine.mockReturnValue(false)
+        expect(window.location.hash).toBe('#/seven/auth/processes/list')
+      })
 
-      // Spy on logout method
-      const logoutSpy = vi.spyOn(wrapper.vm, 'logout')
+      it('opens the start page when the setting says start', () => {
+        switchFrom('/seven/auth/processes/list', { cached: true, navigation: 'start' })
 
-      wrapper.vm.selectEngine('engine2')
+        expect(window.location.hash).toBe('#/seven/auth/start-configurable')
+      })
 
-      expect(logoutSpy).toHaveBeenCalled()
+      it('logs in on the other engine without logging out, and comes back to the page', () => {
+        mountAt('/seven/auth/human-tasks')
+        localStorage.setItem('token', 'old-token')
+        sessionStorage.setItem('token', 'old-token')
+        const logoutSpy = vi.spyOn(wrapper.vm, 'logout')
+
+        switchEngine()
+
+        expect(logoutSpy).not.toHaveBeenCalled()
+        expect(wrapper.emitted('logout')).toBeUndefined()
+        // the previous engine keeps its token, only the active one goes
+        expect(engineTokensMock.storeTokenForEngine).toHaveBeenCalledWith('engine1')
+        expect(engineTokensMock.removeTokenForEngine).not.toHaveBeenCalled()
+        expect(localStorage.getItem('token')).toBeNull()
+        expect(sessionStorage.getItem('token')).toBeNull()
+        expect(window.location.hash).toBe(`#/seven/login?nextUrl=${encodeURIComponent('/seven/auth/human-tasks')}`)
+        expect(window.location.reload).toHaveBeenCalled()
+      })
+
+      it('takes the page the login page leads to when switching again before logging in', () => {
+        switchFrom(`/seven/login?nextUrl=${encodeURIComponent('/seven/auth/deployments/dep-1')}`)
+
+        expect(window.location.hash).toBe(`#/seven/login?nextUrl=${encodeURIComponent('/seven/auth/deployments')}`)
+      })
     })
   })
 

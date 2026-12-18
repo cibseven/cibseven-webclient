@@ -16,6 +16,7 @@
  */
 package org.cibseven.webapp.rest;
 
+import java.util.Locale;
 import java.util.Objects;
 
 import org.cibseven.webapp.auth.SevenUserProvider;
@@ -157,6 +158,7 @@ public class InfoService extends BaseService {
 		configJson.put("webclientExtensionsEnabled", webclientExtensions.engineSwitch());
 		configJson.put("pluginsEnabled", properties.getPlugins().isEnabled());
 		configJson.put("startProcessDefaultFormEnabled", properties.getStartProcess().isDefaultFormEnabled());
+		configJson.put("engineSwitchNavigation", properties.getEngineSwitch().getNavigation().name().toLowerCase(Locale.ROOT));
 		
         try {
             ObjectMapper mapper = WebclientJsonMapper.plain();

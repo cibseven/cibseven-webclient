@@ -181,6 +181,7 @@ class WebclientJsonContractTest {
 		properties.getSso().setScopes("openid profile");
 		properties.getSso().getEndpoints().setAuthorization("https://sso.example.com/auth");
 		properties.getPlugins().setEnabled(true);
+		properties.getEngineSwitch().setNavigation(SevenWebclientProperties.EngineSwitch.Navigation.START);
 		properties.getEngineRest().setUrl("http://engine:8080");
 		EngineConfiguration engine = new EngineConfiguration("default", "FULL", true, false, 180, true);
 		engine.setWebclientExtensionsEnabled(true);

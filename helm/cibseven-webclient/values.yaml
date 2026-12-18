@@ -75,6 +75,11 @@ application:
         # Ids of plugins to skip, e.g. one that breaks the page; takes a restart.
         # e.g. - demo-report
         disabled: []
+      engineSwitch:
+        # The page after a switch in the header menu "Engine": keep (the same page where it makes
+        # sense on the other engine; a page of an object of the previous engine goes to its list)
+        # or start (always the start page).
+        navigation: keep
       # LDAP
       ldap:
         url: ""
