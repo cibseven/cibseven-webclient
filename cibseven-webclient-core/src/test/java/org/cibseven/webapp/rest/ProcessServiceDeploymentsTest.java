@@ -24,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +46,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -73,8 +76,11 @@ public class ProcessServiceDeploymentsTest {
 	private CIBUser user;
 
 	@BeforeEach
-	void setUp() {
-		processService = new ProcessService();
+	void setUp() throws IOException {
+		// the process image scan is covered in ProcessServiceTest; here it only has to find nothing
+		ResourcePatternResolver resolver = mock(ResourcePatternResolver.class);
+		when(resolver.getResources(any())).thenReturn(new Resource[0]);
+		processService = new ProcessService(resolver);
 		ReflectionTestUtils.setField(processService, "bpmProvider", bpmProvider);
 		ReflectionTestUtils.setField(processService, "baseUserProvider", baseUserProvider);
 		user = new CIBUser("demo");
