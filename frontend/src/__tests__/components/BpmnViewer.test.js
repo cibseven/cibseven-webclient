@@ -21,12 +21,15 @@ import { HistoryService } from '@/services.js'
 // Mock bpmn-js NavigatedViewer - it requires a DOM canvas and is not relevant here
 vi.mock('bpmn-js/lib/NavigatedViewer', () => {
   return {
-    default: vi.fn().mockImplementation(() => ({
-      on: vi.fn(),
-      destroy: vi.fn(),
-      importXML: vi.fn(() => Promise.resolve()),
-      get: vi.fn()
-    }))
+    // A function, not an arrow: the component constructs it with new
+    default: vi.fn().mockImplementation(function() {
+      return {
+        on: vi.fn(),
+        destroy: vi.fn(),
+        importXML: vi.fn(() => Promise.resolve()),
+        get: vi.fn()
+      }
+    })
   }
 })
 
@@ -1998,5 +2001,26 @@ describe('BpmnViewer - selected instance activity history', () => {
     BpmnViewer.watch.calledInstanceActivitiesKey.call(vm)
 
     expect(vm.redrawSubprocessLinks).not.toHaveBeenCalled()
+  })
+})
+
+describe('BpmnViewer - focus ring of the diagram', () => {
+  /** diagram-js focuses its canvas on every click, so the ring is for the keyboard only (CIB7-3107). */
+  it('hides the ring of a clicked diagram while mounted, and stops when unmounted', () => {
+    const diagram = document.createElement('div')
+    const vm = {
+      $refs: { diagram },
+      ensureElementTemplatesLoaded: vi.fn(),
+      setDiagramReady: vi.fn()
+    }
+    BpmnViewer.mounted.call(vm)
+
+    diagram.dispatchEvent(new Event('pointerdown'))
+    expect(diagram.classList.contains('pointer-focus')).toBe(true)
+
+    BpmnViewer.beforeUnmount.call(vm)
+    expect(diagram.classList.contains('pointer-focus')).toBe(false)
+    diagram.dispatchEvent(new Event('pointerdown'))
+    expect(diagram.classList.contains('pointer-focus')).toBe(false)
   })
 })

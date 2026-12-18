@@ -20,7 +20,7 @@
   <div>
     <BWaitingBox v-if="loader" class="h-100" ref="loader" styling="width:25%;height:25%;align-items:center;justify-content:center;position:absolute;top:36%;right:36%"></BWaitingBox>
     <div :class="loader ? 'invisible' : 'visible'" class="h-100">
-      <div class="h-100" ref="diagram"></div>
+      <div class="h-100 cib-diagram-canvas" ref="diagram"></div>
       <slot v-if="!loader" name="viewer-overlay" :viewer="viewer" :viewer-parent="$refs.diagram"></slot>
     </div>
     <div class="position-absolute" style="right:15px;bottom:225px;">
@@ -51,6 +51,7 @@ import { mapActions, mapGetters } from 'vuex'
 import { abbreviateNumber } from 'js-abbreviation-number'
 import ElementTemplateIconRendererModule from '@/components/process/ElementTemplateIconRenderer.js'
 import { isModelerEnabled } from '@/utils/config.js'
+import { keyboardOnlyFocusRing } from '@/utils/canvasFocus.js'
 import { HistoryService } from '@/services.js'
 import { moment } from '@/globals.js'
 
@@ -203,6 +204,7 @@ export default {
       container: this.$refs.diagram,
       additionalModules: [ElementTemplateIconRendererModule]
     })
+    this.stopFocusRing = keyboardOnlyFocusRing(this.$refs.diagram)
     this.viewer.on('import.done', () => {
       this.diagramOutdated = false
       this.drawDiagramState()
@@ -837,6 +839,7 @@ export default {
     }
   },
   beforeUnmount: function() {
+    this.stopFocusRing?.()
     this.setDiagramReady(false)
     clearTimeout(this.viewboxChangeTimer)
     // Clean up document event listener to prevent memory leaks
