@@ -22,9 +22,9 @@
 
 export const START_PAGE = '/seven/auth/start-configurable'
 
-// The only query parameters that carry over. All others may hold ids or names of objects of the previous
-// engine, or its token, so they are dropped
-const KEPT_QUERY = ['tab']
+// The only query parameters that carry over: view settings that mean the same on every engine. All others
+// may hold ids or names of objects of the previous engine, or its token, so they are dropped
+const KEPT_QUERY = ['tab', 'onlyActive', 'selectedOperation']
 
 function hasParams(route) {
   return Object.values(route.params || {}).some(value => Array.isArray(value) ? value.length > 0 : !!value)

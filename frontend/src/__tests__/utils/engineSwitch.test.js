@@ -56,9 +56,11 @@ describe('engineSwitchTarget', () => {
     expect(targetOf(from)).toBe(to)
   })
 
-  it('keeps the tab of a page but drops every other query parameter', () => {
-    expect(targetOf('/seven/auth/processes/list?tab=active&id=x&instanceId=i-1&tenantId=t1'))
-      .toBe('/seven/auth/processes/list?tab=active')
+  it('keeps the view settings of a page but drops every other query parameter', () => {
+    expect(targetOf('/seven/auth/processes/list?tab=active&onlyActive=false&id=x&instanceId=i-1&tenantId=t1'))
+      .toBe('/seven/auth/processes/list?tab=active&onlyActive=false')
+    expect(targetOf('/seven/auth/batches?selectedOperation=modification&q=%5B%5D'))
+      .toBe('/seven/auth/batches?selectedOperation=modification')
     expect(targetOf('/seven/auth/start?errorType=notFoundInstanceId&refPath=%2Fx')).toBe('/seven/auth/start')
     expect(targetOf('/seven/auth/batches?id=b-1&type=history')).toBe('/seven/auth/batches')
   })
