@@ -52,7 +52,6 @@ import org.cibseven.webapp.rest.model.ProcessInstance;
 import org.cibseven.webapp.rest.model.ProcessStart;
 import org.cibseven.webapp.rest.model.ProcessStatistics;
 import org.cibseven.webapp.rest.model.Variable;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.io.InputStreamSource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.ResourcePatternResolver;
@@ -87,7 +86,7 @@ import lombok.extern.slf4j.Slf4j;
 	@ApiResponse(responseCode = "401", description = "Unauthorized")
 })
 @RestController @RequestMapping(SevenWebclientProperties.SERVICES_BASE_PATH + "/process")
-public class ProcessService extends BaseService implements InitializingBean {
+public class ProcessService extends BaseService {
 	
 	private final Set<String> imageNameCache;
 	
@@ -97,9 +96,6 @@ public class ProcessService extends BaseService implements InitializingBean {
 		    "/");
 	private static final String IMAGE_PATTERN = "assets/images/process/*.svg";
 	
-	public void afterPropertiesSet() { 
-	}
-
 	public ProcessService(ResourcePatternResolver resolver) {
 		imageNameCache = loadImageNames(resolver);
 	}
