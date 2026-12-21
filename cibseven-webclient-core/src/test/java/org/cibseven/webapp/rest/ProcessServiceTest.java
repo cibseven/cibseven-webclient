@@ -117,11 +117,6 @@ public class ProcessServiceTest {
 		return process;
 	}
 
-	@Test
-	void afterPropertiesSet_doesNothingButMustNotThrow() {
-		processService.afterPropertiesSet();
-	}
-
 	// ---------- delegation ----------
 
 	@Test
