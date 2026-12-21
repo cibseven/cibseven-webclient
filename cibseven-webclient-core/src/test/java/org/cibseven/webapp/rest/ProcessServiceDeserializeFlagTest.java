@@ -32,6 +32,7 @@ import org.cibseven.webapp.rest.model.Variable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -60,7 +61,7 @@ public class ProcessServiceDeserializeFlagTest {
 		BaseUserProvider<?> baseUserProvider = mock(BaseUserProvider.class);
 		when(baseUserProvider.checkAuthorization(any(), anyBoolean())).thenReturn(user);
 
-		ProcessService service = new ProcessService();
+		ProcessService service = new ProcessService(new PathMatchingResourcePatternResolver());
 		ReflectionTestUtils.setField(service, "bpmProvider", bpmProvider);
 		ReflectionTestUtils.setField(service, "baseUserProvider", baseUserProvider);
 

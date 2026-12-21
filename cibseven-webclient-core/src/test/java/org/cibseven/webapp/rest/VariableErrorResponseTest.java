@@ -56,6 +56,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -90,7 +91,7 @@ public class VariableErrorResponseTest {
 		when(baseUserProvider.authenticateUser(any())).thenReturn(user);
 
 		TaskService taskService = new TaskService();
-		ProcessService processService = new ProcessService();
+		ProcessService processService = new ProcessService(new PathMatchingResourcePatternResolver());
 		for (BaseService service : new BaseService[] { taskService, processService }) {
 			ReflectionTestUtils.setField(service, "bpmProvider", bpmProvider);
 			ReflectionTestUtils.setField(service, "baseUserProvider", baseUserProvider);

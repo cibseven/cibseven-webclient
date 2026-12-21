@@ -52,6 +52,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.MethodParameter;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
@@ -116,7 +117,7 @@ class EngineResponseHeadersIT {
 		AnnotationConfigWebApplicationContext context = new AnnotationConfigWebApplicationContext();
 		context.register(MvcConfig.class);
 		context.addBeanFactoryPostProcessor(beanFactory -> {
-			beanFactory.registerSingleton("processService", withProvider(new ProcessService(), bpmProvider));
+			beanFactory.registerSingleton("processService", withProvider(new ProcessService(new PathMatchingResourcePatternResolver()), bpmProvider));
 			beanFactory.registerSingleton("taskService", withProvider(new TaskService(), bpmProvider));
 			beanFactory.registerSingleton("processDefinitionService", withProvider(new ProcessDefinitionService(), bpmProvider));
 			beanFactory.registerSingleton("historyProcessService", withProvider(new HistoryProcessService(), bpmProvider));
