@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -127,7 +128,7 @@ class EngineResponsesTest {
 	void deployedStartForm_doesNotForwardTheEngineConnectionHeaders() {
 		when(bpmProvider.getDeployedStartForm("def-1", user)).thenReturn(engineResponse(BODY));
 
-		ResponseEntity<byte[]> response = withProvider(new ProcessService())
+		ResponseEntity<byte[]> response = withProvider(new ProcessService(new PathMatchingResourcePatternResolver()))
 				.getDeployedStartForm("def-1", Locale.ENGLISH, user);
 
 		assertThat(response.getBody()).isEqualTo(BODY);
@@ -181,7 +182,7 @@ class EngineResponsesTest {
 	void executionVariableData_doesNotForwardTheEngineConnectionHeaders() {
 		when(bpmProvider.fetchVariableDataByExecutionId("exec-1", "file", user)).thenReturn(engineResponse(BODY));
 
-		ResponseEntity<byte[]> response = withProvider(new ProcessService())
+		ResponseEntity<byte[]> response = withProvider(new ProcessService(new PathMatchingResourcePatternResolver()))
 				.fetchVariableDataByExecutionId("exec-1", "file", Locale.ENGLISH, user);
 
 		assertThat(response.getBody()).isEqualTo(BODY);

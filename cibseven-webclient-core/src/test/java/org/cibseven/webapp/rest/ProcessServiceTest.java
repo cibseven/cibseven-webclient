@@ -18,14 +18,19 @@ package org.cibseven.webapp.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.net.ConnectException;
 import java.util.Collections;
 import java.util.HashMap;
@@ -54,7 +59,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.InputStreamSource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -74,22 +82,39 @@ import jakarta.servlet.http.HttpServletRequest;
 @MockitoSettings(strictness = Strictness.LENIENT)
 public class ProcessServiceTest {
 
+	// the image folder under two of the static locations ProcessService scans
+	private static final String IMAGES_PATTERN = "classpath*:/public/assets/images/process/*.svg";
+	private static final String META_INF_IMAGES_PATTERN = "classpath*:/META-INF/resources/assets/images/process/*.svg";
+	private static final String WEBAPP_ROOT_IMAGES_PATTERN = "/assets/images/process/*.svg";
+	private static final int IMAGE_LOCATION_COUNT = 5;
+
 	@Mock
 	private BpmProvider bpmProvider;
+
+	@Mock
+	private ResourcePatternResolver resolver;
 
 	private ProcessService processService;
 	private CIBUser user;
 
 	@BeforeEach
-	void setUp() {
-		processService = new ProcessService();
-		ReflectionTestUtils.setField(processService, "bpmProvider", bpmProvider);
+	void setUp() throws IOException {
+		// no images anywhere unless a test says otherwise; later, more specific stubs win
+		when(resolver.getResources(anyString())).thenReturn(new Resource[0]);
+		processService = createService();
 		user = new CIBUser("demo");
 	}
 
-	@Test
-	void afterPropertiesSet_doesNothingButMustNotThrow() {
-		processService.afterPropertiesSet();
+	private ProcessService createService() {
+		ProcessService service = new ProcessService(resolver);
+		ReflectionTestUtils.setField(service, "bpmProvider", bpmProvider);
+		return service;
+	}
+
+	private static Process process(String key) {
+		Process process = new Process();
+		process.setKey(key);
+		return process;
 	}
 
 	// ---------- delegation ----------
@@ -102,6 +127,146 @@ public class ProcessServiceTest {
 
 		assertThat(processService.findProcesses(Locale.ENGLISH, user))
 			.singleElement().extracting(Process::getKey).isEqualTo("invoice");
+	}
+
+	// ---------- custom process images (CIB7-1780) ----------
+
+	// The flag lets the start page skip the request for <key>.svg when there is no such file,
+	// instead of firing one request per definition and falling back on the 404.
+	@Test
+	void findProcesses_flagsOnlyTheProcessesWhoseKeyHasAnImage() throws IOException {
+		when(resolver.getResources(IMAGES_PATTERN)).thenReturn(new Resource[] {
+			new FileSystemResource("images/invoice.svg"),
+			new FileSystemResource("images/unrelated.svg")
+		});
+		ProcessService service = createService();
+		when(bpmProvider.findProcesses(user)).thenReturn(List.of(process("invoice"), process("order")));
+
+		assertThat(service.findProcesses(Locale.ENGLISH, user))
+			.extracting(Process::getKey, Process::getCustomImageAvailable)
+			.containsExactly(
+				tuple("invoice", true),
+				tuple("order", false));
+	}
+
+	// File names on the classpath are case-sensitive, so "Invoice.svg" is not the image of "invoice"
+	@Test
+	void findProcesses_matchesTheKeyCaseSensitively() throws IOException {
+		when(resolver.getResources(IMAGES_PATTERN)).thenReturn(new Resource[] {
+			new FileSystemResource("images/Invoice.svg")
+		});
+		ProcessService service = createService();
+		when(bpmProvider.findProcesses(user)).thenReturn(List.of(process("invoice")));
+
+		assertThat(service.findProcesses(Locale.ENGLISH, user))
+			.singleElement().extracting(Process::getCustomImageAvailable).isEqualTo(false);
+	}
+
+	// The scan runs once when the service is created; requests only look the key up
+	@Test
+	void findProcesses_scansEveryLocationOnlyOnce() throws IOException {
+		when(bpmProvider.findProcesses(user)).thenReturn(List.of(process("invoice")));
+
+		processService.findProcesses(Locale.ENGLISH, user);
+		processService.findProcesses(Locale.ENGLISH, user);
+
+		verify(resolver, times(1)).getResources(IMAGES_PATTERN);
+		verify(resolver, times(1)).getResources(WEBAPP_ROOT_IMAGES_PATTERN);
+		verify(resolver, times(IMAGE_LOCATION_COUNT)).getResources(anyString());
+	}
+
+	// Spring Boot serves static files from several locations (and a war from its root), so an
+	// image counts wherever the browser could actually load it from
+	@Test
+	void findProcesses_findsImagesInEveryStaticLocation() throws IOException {
+		when(resolver.getResources(META_INF_IMAGES_PATTERN)).thenReturn(new Resource[] {
+			new FileSystemResource("images/invoice.svg")
+		});
+		when(resolver.getResources(WEBAPP_ROOT_IMAGES_PATTERN)).thenReturn(new Resource[] {
+			new FileSystemResource("images/order.svg")
+		});
+		ProcessService service = createService();
+		when(bpmProvider.findProcesses(user)).thenReturn(List.of(process("invoice"), process("order"), process("other")));
+
+		assertThat(service.findProcesses(Locale.ENGLISH, user))
+			.extracting(Process::getKey, Process::getCustomImageAvailable)
+			.containsExactly(
+				tuple("invoice", true),
+				tuple("order", true),
+				tuple("other", false));
+	}
+
+	// The same file in two locations is one image, not a reason to fail or double count
+	@Test
+	void findProcesses_acceptsTheSameImageInSeveralLocations() throws IOException {
+		Resource[] invoice = { new FileSystemResource("images/invoice.svg") };
+		when(resolver.getResources(IMAGES_PATTERN)).thenReturn(invoice);
+		when(resolver.getResources(WEBAPP_ROOT_IMAGES_PATTERN)).thenReturn(invoice);
+		ProcessService service = createService();
+		when(bpmProvider.findProcesses(user)).thenReturn(List.of(process("invoice")));
+
+		assertThat(service.findProcesses(Locale.ENGLISH, user))
+			.singleElement().extracting(Process::getCustomImageAvailable).isEqualTo(true);
+	}
+
+	// A location without the image folder throws FileNotFoundException (the servlet context does);
+	// that is the normal case and must not hide the images found elsewhere
+	@Test
+	void findProcesses_skipsLocationsWithoutAnImageFolder() throws IOException {
+		when(resolver.getResources(WEBAPP_ROOT_IMAGES_PATTERN))
+			.thenThrow(new FileNotFoundException("ServletContext resource [/assets/images/process/] does not exist"));
+		when(resolver.getResources(META_INF_IMAGES_PATTERN))
+			.thenThrow(new FileNotFoundException("no such folder"));
+		when(resolver.getResources(IMAGES_PATTERN)).thenReturn(new Resource[] {
+			new FileSystemResource("images/invoice.svg")
+		});
+		ProcessService service = createService();
+		when(bpmProvider.findProcesses(user)).thenReturn(List.of(process("invoice")));
+
+		assertThat(service.findProcesses(Locale.ENGLISH, user))
+			.singleElement().extracting(Process::getCustomImageAvailable).isEqualTo(true);
+	}
+
+	// One unreadable location costs only its own images; the others are still scanned
+	@Test
+	void findProcesses_keepsTheImagesOfOtherLocationsWhenOneScanFails() throws IOException {
+		when(resolver.getResources(IMAGES_PATTERN)).thenThrow(new IOException("unreadable"));
+		when(resolver.getResources(WEBAPP_ROOT_IMAGES_PATTERN)).thenReturn(new Resource[] {
+			new FileSystemResource("images/order.svg")
+		});
+		ProcessService service = createService();
+		when(bpmProvider.findProcesses(user)).thenReturn(List.of(process("invoice"), process("order")));
+
+		assertThat(service.findProcesses(Locale.ENGLISH, user))
+			.extracting(Process::getKey, Process::getCustomImageAvailable)
+			.containsExactly(
+				tuple("invoice", false),
+				tuple("order", true));
+	}
+
+	// A failing scan must not break the process list: every card falls back to the default image
+	@Test
+	void findProcesses_flagsNothingWhenTheClasspathScanFails() throws IOException {
+		when(resolver.getResources(IMAGES_PATTERN)).thenThrow(new IOException("unreadable"));
+		ProcessService service = createService();
+		when(bpmProvider.findProcesses(user)).thenReturn(List.of(process("invoice")));
+
+		assertThat(service.findProcesses(Locale.ENGLISH, user))
+			.singleElement().extracting(Process::getCustomImageAvailable).isEqualTo(false);
+	}
+
+	// Resource.getFilename() may return null; such entries are skipped instead of failing the scan
+	@Test
+	void findProcesses_ignoresResourcesWithoutAFileName() throws IOException {
+		Resource nameless = mock(Resource.class);
+		when(resolver.getResources(IMAGES_PATTERN)).thenReturn(new Resource[] {
+			nameless, new FileSystemResource("images/invoice.svg")
+		});
+		ProcessService service = createService();
+		when(bpmProvider.findProcesses(user)).thenReturn(List.of(process("invoice")));
+
+		assertThat(service.findProcesses(Locale.ENGLISH, user))
+			.singleElement().extracting(Process::getCustomImageAvailable).isEqualTo(true);
 	}
 
 	@Test

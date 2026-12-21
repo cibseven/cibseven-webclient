@@ -48,7 +48,7 @@
         <div v-if="process.tenantId" class="mt-1 position-absolute fst-italic" :title="$t('process.tenant') + ': ' + process.tenantId">{{ process.tenantId }}</div>
         <div class="row text-center pt-2" :style="viewStyles[view].imgBlock">
           <div class="w-100">
-            <img v-if="!imageLoadFailed" :alt="processName" :style="viewStyles[view].imgSize" @error="onImageLoadFailure()" :src="'assets/images/process/' + process.key + '.svg'">
+            <img v-if="hasCustomImage" :alt="processName" :style="viewStyles[view].imgSize" @error="onImageLoadFailure()" :src="'assets/images/process/' + process.key + '.svg'">
             <img v-else :alt="processName" :style="viewStyles[view].imgSize" src="@/assets/images/process/default.svg">
           </div>
         </div>
@@ -57,7 +57,7 @@
       <template v-else>
         <div class="row text-center pt-2 pe-3" :style="viewStyles[view].imgBlock">
           <div class="col-11 p-0 d-flex align-items-center">
-            <img v-if="!imageLoadFailed" :alt="processName" :style="viewStyles[view].imgSize" @error="onImageLoadFailure()" :src="'assets/images/process/' + process.key + '.svg'">
+            <img v-if="hasCustomImage" :alt="processName" :style="viewStyles[view].imgSize" @error="onImageLoadFailure()" :src="'assets/images/process/' + process.key + '.svg'">
             <img v-else :alt="processName" :style="viewStyles[view].imgSize" src="@/assets/images/process/default.svg">
           </div>
           <div class="col-1 p-0 text-end">
@@ -122,10 +122,14 @@ export default {
           textBlock: 'height: 150px'
         }
       }
+    },
+    hasCustomImage() {
+      return this.process?.customImageAvailable && !this.imageLoadFailed
     }
   },
   methods: {
     onImageLoadFailure() {
+      console.warn(this.process?.name + ": image load failed")
       this.imageLoadFailed = true
     },
     getDescription(process) {

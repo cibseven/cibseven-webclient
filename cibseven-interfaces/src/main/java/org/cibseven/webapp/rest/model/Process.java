@@ -49,4 +49,5 @@ public class Process {
 	long completedInstances;
 	long incidents;
 	String deploymentTime;
+	Boolean customImageAvailable;
 }

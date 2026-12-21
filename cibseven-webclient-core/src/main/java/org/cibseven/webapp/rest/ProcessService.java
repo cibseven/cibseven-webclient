@@ -16,13 +16,18 @@
  */
 package org.cibseven.webapp.rest;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.cibseven.webapp.Data;
 import org.cibseven.webapp.auth.CIBUser;
@@ -47,8 +52,9 @@ import org.cibseven.webapp.rest.model.ProcessInstance;
 import org.cibseven.webapp.rest.model.ProcessStart;
 import org.cibseven.webapp.rest.model.ProcessStatistics;
 import org.cibseven.webapp.rest.model.Variable;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.io.InputStreamSource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -72,24 +78,58 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.core.MediaType;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @ApiResponses({
 	@ApiResponse(responseCode = "500", description = "An unexpected system error occured"),
 	@ApiResponse(responseCode = "401", description = "Unauthorized")
 })
 @RestController @RequestMapping(SevenWebclientProperties.SERVICES_BASE_PATH + "/process")
-public class ProcessService extends BaseService implements InitializingBean {
+public class ProcessService extends BaseService {
 	
-	public void afterPropertiesSet() {
+	private final Set<String> imageNameCache;
+	
+	private static final List<String> IMAGE_LOCATIONS = List.of(
+		    "classpath*:/META-INF/resources/", "classpath*:/resources/",
+		    "classpath*:/static/", "classpath*:/public/",
+		    "/");
+	private static final String IMAGE_PATTERN = "assets/images/process/*.svg";
+	
+	public ProcessService(ResourcePatternResolver resolver) {
+		imageNameCache = loadImageNames(resolver);
 	}
-
+	
+	private static Set<String> loadImageNames(ResourcePatternResolver resolver) {
+		Set<String> names = new HashSet<>();
+		for (String location : IMAGE_LOCATIONS) {
+			String fullLocation = location + IMAGE_PATTERN;
+			try {
+				Arrays.stream(resolver.getResources(fullLocation))
+					.map(Resource::getFilename)
+					.filter(Objects::nonNull)
+					.forEach(names::add);
+			} catch (FileNotFoundException ex) {
+				log.debug("No images found in {}", fullLocation);
+			} catch (IOException ex) {
+				log.warn("Could not list process images from {}", fullLocation, ex);
+			}
+		}
+		return Set.copyOf(names);
+	}
+	
 	@Operation(
 			summary = "Get all processes",
 			description = "<strong>Return: Collection of processes")
 	@ApiResponse(responseCode = "400", description = "There is at least one invalid parameter value")
 	@RequestMapping(method = RequestMethod.GET)
 	public Collection<Process> findProcesses(Locale loc, CIBUser user) {
-		return bpmProvider.findProcesses(user);
+		Collection<Process> processes = bpmProvider.findProcesses(user);
+		for (Process p : processes) {
+			p.setCustomImageAvailable(imageNameCache.contains(p.getKey() + ".svg"));
+		}
+		
+		return processes;
 	}
 
 	@Operation(
