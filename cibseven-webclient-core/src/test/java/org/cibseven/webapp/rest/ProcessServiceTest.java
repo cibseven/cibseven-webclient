@@ -64,6 +64,7 @@ import org.springframework.core.io.InputStreamSource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.ResourcePatternResolver;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -433,6 +434,55 @@ public class ProcessServiceTest {
 				"d1", "r1", "probe.bpmn", null, user, new MockHttpServletRequest(), res))
 			.isSameAs(notFound);
 		assertThat(res.getRedirectedUrl()).isEqualTo("../../../#/flow/auth/deployments/d1/resources/r1");
+	}
+
+	// ---------- content type of previews and downloads (CIB7-3230) ----------
+	// Spring Framework 7.1 rejects a whole MIME type for one bad parameter, 7.0 accepted it.
+	// Both call sites must give the same content type on Spring Boot 4.1 and 4.2.
+
+	private ResponseEntity<byte[]> previewWithContentType(String contentType) {
+		ReflectionTestUtils.setField(processService, "baseUserProvider", mock(BaseUserProvider.class));
+		when(bpmProvider.fetchProcessInstanceVariableData(eq("pi-1"), eq("doc"), any()))
+			.thenReturn(ResponseEntity.ok("data".getBytes()));
+
+		return processService.findProcessInstanceVariableData(
+			"pi-1", "doc", Optional.empty(), Optional.of(contentType), Locale.ENGLISH, new MockHttpServletRequest());
+	}
+
+	@Test
+	void findProcessInstanceVariableData_previewKeepsTheTypeOfAContentTypeWithAValuelessParameter() {
+		ResponseEntity<byte[]> response = previewWithContentType("application/pdf; name");
+
+		assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PDF);
+		assertThat(response.getHeaders().getFirst("Content-Disposition")).isEqualTo("inline");
+		assertThat(response.getBody()).isEqualTo("data".getBytes());
+	}
+
+	@Test
+	void findProcessInstanceVariableData_previewFallsBackToOctetStreamForAnUnusableContentType() {
+		assertThat(previewWithContentType("not a mime type").getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_OCTET_STREAM);
+		// a wildcard parses, but HttpHeaders.setContentType rejects it
+		assertThat(previewWithContentType("image/*").getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_OCTET_STREAM);
+	}
+
+	private ResponseEntity<InputStreamSource> downloadDeploymentResourceWithContentType(String contentType) {
+		when(bpmProvider.fetchDataFromDeploymentResource(any(), eq("d1"), eq("r1"), eq("probe.pdf"), eq(user)))
+			.thenReturn(new Data("probe.pdf", contentType, new ByteArrayResource(new byte[] { 1, 2 }), 2));
+
+		return processService.fetchDataFromDeploymentResource(
+			"d1", "r1", "probe.pdf", null, user, new MockHttpServletRequest(), new MockHttpServletResponse());
+	}
+
+	@Test
+	void fetchDataFromDeploymentResource_keepsTheTypeOfAContentTypeWithAValuelessParameter() {
+		assertThat(downloadDeploymentResourceWithContentType("application/pdf; name").getHeaders().getContentType())
+			.isEqualTo(MediaType.APPLICATION_PDF);
+	}
+
+	@Test
+	void fetchDataFromDeploymentResource_fallsBackToOctetStreamForAnUnparseableContentType() {
+		assertThat(downloadDeploymentResourceWithContentType("not a mime type").getHeaders().getContentType())
+			.isEqualTo(MediaType.APPLICATION_OCTET_STREAM);
 	}
 
 	// ---------- permissions are the engine's job ----------
