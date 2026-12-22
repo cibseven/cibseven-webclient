@@ -63,7 +63,8 @@ import org.springframework.web.client.RestTemplate;
  * - Support for request interceptors and custom HttpMessageConverters
  * - Optional integration with Micrometer for metrics
  */
-// RestTemplate is deprecated for removal since Spring Framework 7.1 (Spring Boot 4.2); the move to RestClient is a separate task.
+// RestTemplate is deprecated for removal from Spring Framework 7.1 on (Spring Boot 4.2, supported besides the default 4.1).
+// The build on 4.2 runs with -Werror (CIB7-3228); the move to RestClient is CIB7-3234.
 @SuppressWarnings("removal")
 public class CustomRestTemplate extends RestTemplate {
 
