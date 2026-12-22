@@ -872,7 +872,8 @@ public class ProcessService extends BaseService {
 	static org.springframework.http.MediaType mediaTypeOrOctetStream(String mimeType) {
 		org.springframework.http.MediaType type = parseOrNull(mimeType);
 		if (type == null && mimeType != null) {
-			String[] parts = mimeType.split(";");
+			// -1 keeps empty parts: ";".split(";") would be an empty array
+			String[] parts = mimeType.split(";", -1);
 			type = parseOrNull(parts[0]);
 			for (int i = 1; type != null && i < parts.length; i++) {
 				org.springframework.http.MediaType withParameter = parseOrNull(type + ";" + parts[i]);
