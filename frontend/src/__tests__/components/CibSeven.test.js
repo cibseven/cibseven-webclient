@@ -613,6 +613,31 @@ describe('CibSeven.vue', () => {
     })
   })
 
+  describe('header languages', () => {
+    // The first configured language can be the fallback, so the configured order must survive
+    it('are sorted without changing the configured order', () => {
+      const supportedLanguages = ['es', 'de', 'en']
+      const wrapper = shallowMount(CibSeven, {
+        global: {
+          mocks: {
+            user: { id: 'demo' }, header: 'true', $t: key => key, $te: () => false,
+            $route: { path: '/seven/auth/start', name: 'start', meta: {}, matched: [] },
+            config: { permissions: {}, layout: {}, supportedLanguages },
+            $store: { state: { process: { list: [] } }, getters: {}, dispatch: vi.fn(() => Promise.resolve()) }
+          },
+          provide: { isMobile: false },
+          stubs: {
+            'router-view': true, 'b-modal': true, PluginSlot: true, 'b-navbar-brand': true,
+            CIBHeaderFlow: { name: 'CIBHeaderFlow', template: '<header></header>', props: ['languages'] }
+          }
+        }
+      })
+
+      expect(wrapper.findComponent({ name: 'CIBHeaderFlow' }).props('languages')).toEqual(['de', 'en', 'es'])
+      expect(supportedLanguages).toEqual(['es', 'de', 'en'])
+    })
+  })
+
   describe('navbar catalog', () => {
     it('applies registered nav group extenders, like the start page does', async () => {
       const { registerNavGroupsExtender } = await import('@/navigation/navGroups.js')
