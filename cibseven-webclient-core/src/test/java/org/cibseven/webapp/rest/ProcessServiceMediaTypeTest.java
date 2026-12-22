@@ -17,50 +17,40 @@
 package org.cibseven.webapp.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-
-import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.core.SpringVersion;
 import org.springframework.http.MediaType;
 
 /**
- * The content type of stored variable data is used for preview and download. Spring Framework 7.1
- * (Spring Boot 4.2) parses MIME types strictly, so a stored type it rejects must fall back to
- * application/octet-stream instead of failing the request.
+ * The content type of stored data is used for its preview and download. Spring Framework 7.1 (Spring Boot 4.2) rejects a whole type for one duplicate or valueless parameter,
+ * which 7.0 (Spring Boot 4.1) accepted. The result must be the same on both, so these tests run unchanged on 4.1
+ * and in the Spring Boot 4.2 CI stage.
  */
 class ProcessServiceMediaTypeTest {
 
-	@Test
-	void validTypeIsKeptWithItsParameters() {
-		MediaType type = ProcessService.mediaTypeOrOctetStream("text/plain;charset=UTF-8");
-
-		assertThat(type.getType()).isEqualTo("text");
-		assertThat(type.getSubtype()).isEqualTo("plain");
-		assertThat(type.getCharset()).isEqualTo(StandardCharsets.UTF_8);
-	}
-
-	@Test
-	void unparseableTypeFallsBackToOctetStream() {
-		assertThat(ProcessService.mediaTypeOrOctetStream("not a mime type")).isEqualTo(MediaType.APPLICATION_OCTET_STREAM);
-	}
-
-	/**
-	 * Spring Framework 7.0 (Spring Boot 4.1) still accepts these types, so the test only runs on 7.1 and later,
-	 * for example in the Spring Boot 4.2 CI stage.
-	 */
 	@ParameterizedTest
-	@ValueSource(strings = {
-		"text/plain; charset=UTF-8; charset=UTF-8", // duplicate parameter
-		"application/pdf; name"                     // parameter without a value
-	})
-	void typeRejectedByStrictParsingFallsBackToOctetStream(String mimeType) {
-		assumeTrue(strictMimeTypeParsing(), "Spring Framework " + SpringVersion.getVersion() + " parses MIME types leniently");
+	@ValueSource(strings = { "text/plain;charset=UTF-8", "application/pdf; name=\"a.pdf\"", "image/png" })
+	void validTypeIsKeptAsItIs(String mimeType) {
+		assertThat(ProcessService.mediaTypeOrOctetStream(mimeType)).isEqualTo(MediaType.parseMediaType(mimeType));
+	}
 
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+		"application/pdf; name                    | application/pdf",          // parameter without a value
+		"text/plain; charset=UTF-8; charset=UTF-8 | text/plain;charset=UTF-8", // duplicate parameter
+		"text/html; charset=UTF-8; foo            | text/html;charset=UTF-8"   // valid parameter kept, the bad one dropped
+	})
+	void rejectedParametersAreDroppedAndTheRestIsKept(String mimeType, String expected) {
+		assertThat(ProcessService.mediaTypeOrOctetStream(mimeType)).isEqualTo(MediaType.parseMediaType(expected));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "not a mime type", "image/*", "*/*" }) // unparseable, or a wildcard that HttpHeaders.setContentType rejects
+	void unusableTypeFallsBackToOctetStream(String mimeType) {
 		assertThat(ProcessService.mediaTypeOrOctetStream(mimeType)).isEqualTo(MediaType.APPLICATION_OCTET_STREAM);
 	}
 
@@ -68,16 +58,5 @@ class ProcessServiceMediaTypeTest {
 	@NullAndEmptySource
 	void missingTypeFallsBackToOctetStream(String mimeType) {
 		assertThat(ProcessService.mediaTypeOrOctetStream(mimeType)).isEqualTo(MediaType.APPLICATION_OCTET_STREAM);
-	}
-
-	private static boolean strictMimeTypeParsing() {
-		String version = SpringVersion.getVersion();
-		if (version == null) {
-			return false;
-		}
-		String[] parts = version.split("\\.");
-		int major = Integer.parseInt(parts[0]);
-		int minor = Integer.parseInt(parts[1]);
-		return major > 7 || (major == 7 && minor >= 1);
 	}
 }
