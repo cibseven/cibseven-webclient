@@ -65,6 +65,7 @@ public class CustomRestTemplateTest {
 	}
 
 	@Test
+	@SuppressWarnings("removal") // RestTemplate is deprecated for removal since Spring Framework 7.1
 	void plainRestTemplates_keepSpringsDefault() {
 		// the change applies to this template's own converter, not to a shared or static default
 		new CustomRestTemplate();
