@@ -91,7 +91,7 @@ public class EmbeddedFormResourceService extends BaseService {
 			@Parameter(description = "Specifies the index of the first result to return") @RequestParam Optional<String> firstResult,
 			@Parameter(description = "Specifies the maximum number of results to return") @RequestParam Optional<String> maxResults,
 			Locale loc, CIBUser user) {
-		return adminService.findGroups(id, name, nameLike, type, member, memberOfTenant,
+		return adminService.findGroups(id, name, nameLike, type, member, memberOfTenant, NONE,
 				sortBy, sortOrder, firstResult, maxResults, loc, user);
 	}
 
@@ -115,6 +115,7 @@ public class EmbeddedFormResourceService extends BaseService {
 				filter(filters, "type"),
 				filter(filters, "member"),
 				filter(filters, "memberOfTenant"),
+				filter(filters, "idIn"),
 				filter(filters, "sortBy"),
 				filter(filters, "sortOrder"),
 				filter(filters, "firstResult"),

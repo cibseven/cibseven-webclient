@@ -803,7 +803,12 @@ public interface BpmProvider {
 			Optional<String> maxResults, CIBUser user) {
 		return getUserProvider().findGroups(id, name, nameLike, type, member, memberOfTenant, sortBy, sortOrder, firstResult, maxResults, user);
 	}
-
+	default Collection<UserGroup> findGroups(Optional<String> id, Optional<String> name, Optional<String> nameLike, Optional<String> type,
+			Optional<String> member, Optional<String> memberOfTenant, Optional<String> idIn, Optional<String> sortBy, Optional<String> sortOrder,
+			Optional<String> firstResult, Optional<String> maxResults, CIBUser user) {
+		return getUserProvider().findGroups(id, name, nameLike, type, member, memberOfTenant, idIn, sortBy, sortOrder, firstResult, maxResults, user);
+	}
+	
 	/** See {@link IUserProvider#findGroupIdsOfUser}. */
 	default Collection<String> findGroupIdsOfUser(CIBUser user) {
 		return getUserProvider().findGroupIdsOfUser(user);

@@ -240,6 +240,7 @@ public class AdminService extends BaseService implements InitializingBean {
 			@Parameter(description = "Group type") @RequestParam Optional<String> type,
 			@Parameter(description = "Groups which the given user id is a member of") @RequestParam Optional<String> member,
 			@Parameter(description = "Groups which are members of the given tenant") @RequestParam Optional<String> memberOfTenant,
+			@Parameter(description = "Comma-separated list of group ids") @RequestParam Optional<String> idIn,
 			@Parameter(description = "Sort the results lexicographically by a given criterion"
 					+ "<br>Valid values are id, name and type"
 					+ "<br>Must be used in conjunction with the sortOrder parameter") @RequestParam Optional<String> sortBy,
@@ -272,6 +273,7 @@ public class AdminService extends BaseService implements InitializingBean {
 				type, 
 			    Optional.ofNullable(decodedMember),
 			    Optional.ofNullable(decodedMemberOfTenant),
+			    idIn,
 				sortBy,
 				sortOrder,
 				firstResult,

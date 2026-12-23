@@ -16,6 +16,7 @@
  */
 package org.cibseven.webapp.providers;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -69,6 +70,18 @@ public interface IUserProvider {
 	public Collection<UserGroup> findGroups(Optional<String> id, Optional<String> name, Optional<String> nameLike, Optional<String> type,
 			Optional<String> member, Optional<String> memberOfTenant, Optional<String> sortBy, Optional<String> sortOrder,
 			Optional<String> firstResult, Optional<String> maxResults,CIBUser user);
+	
+	default Collection<UserGroup> findGroups(Optional<String> id, Optional<String> name, Optional<String> nameLike, Optional<String> type,
+			Optional<String> member, Optional<String> memberOfTenant, Optional<String> idIn, Optional<String> sortBy, Optional<String> sortOrder,
+			Optional<String> firstResult, Optional<String> maxResults, CIBUser user) {
+		if (idIn.isEmpty())
+			return findGroups(id, name, nameLike, type, member, memberOfTenant, sortBy, sortOrder, firstResult, maxResults, user);
+		// One query per id; sorting and paging are not supported here.
+		return Arrays.stream(idIn.get().split(","))
+			.flatMap(groupId -> findGroups(Optional.of(groupId), name, nameLike, type, member, memberOfTenant,
+				Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), user).stream())
+			.toList();
+	}
 	
 	/**
 	 * The ids of the groups the user is a member of. Asked as the user, a remote engine names only

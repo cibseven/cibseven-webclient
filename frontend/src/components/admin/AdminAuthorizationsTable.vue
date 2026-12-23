@@ -81,6 +81,7 @@
               <span> {{ $t('admin.authorizations.types.' + types[row.item.type].key) }} </span>
             </div>
           </template>
+        <!-- OLD ID COLUMN (ONLY LEFT DURING DEVELOPMENT FOR ORIENTATION PURPOSES)
           <template v-slot:cell(userIdGroupId)="row">
             <div v-if="edit === row.item.id">
               <b-input-group>
@@ -97,6 +98,43 @@
             <div v-else>
               <span class="mdi" :class="row.item.userId ? 'mdi-account' : 'mdi-account-group'"></span>
               {{ row.item.userId != null ? row.item.userId : row.item.groupId }}
+            </div>
+          </template>
+        -->
+          <template v-slot:cell(userIdGroupId)="row">
+            <div v-if="edit === row.item.id">
+              <b-input-group>
+                <b-input-group-prepend>
+                  <b-button variant="outline-secondary" :disabled="isGlobal(row.item)" @click="isUserToEdit = !isUserToEdit">
+                    <span class="mdi" :class="isUserToEdit ? 'mdi-account' : 'mdi-account-group'"></span>
+                  </b-button>
+                </b-input-group-prepend>
+                <label :for="'authz-identity-' + row.item.id" class="visually-hidden">{{ $t('admin.authorizations.userIdGroupId') }}</label>
+                <b-form-input v-if="row.item.userId" :id="'authz-identity-' + row.item.id" v-model="row.item.userId" :disabled="isGlobal(row.item)"></b-form-input>
+                <b-form-input v-else :id="'authz-identity-' + row.item.id" v-model="row.item.groupId"></b-form-input>
+              </b-input-group>
+            </div>
+            <div v-else>
+              <span class="mdi" :class="row.item.userId ? 'mdi-account' : 'mdi-account-group'"></span>
+              {{ row.item.userId != null ? row.item.userId : row.item.groupId }}
+            </div>
+          </template>
+          <template v-slot:cell(userNameGroupName)="row">
+            <div v-if="edit === row.item.id">
+              <b-input-group>
+                <b-input-group-prepend>
+                  <b-button variant="outline-secondary" :disabled="isGlobal(row.item)" @click="isUserToEdit = !isUserToEdit">
+                    <span class="mdi" :class="isUserToEdit ? 'mdi-account' : 'mdi-account-group'"></span>
+                  </b-button>
+                </b-input-group-prepend>
+                <label :for="'authz-identity-' + row.item.id" class="visually-hidden">{{ getIdentityName(row.item) || '-' }}</label>
+                <b-form-input v-if="row.item.userId" :id="'authz-identity-' + row.item.id" v-model="row.item.userId" :disabled="isGlobal(row.item)"></b-form-input>
+                <b-form-input v-else :id="'authz-identity-' + row.item.id" v-model="row.item.groupId"></b-form-input>
+              </b-input-group>
+            </div>
+            <div v-else>
+              <span class="mdi" :class="row.item.userId ? 'mdi-account' : 'mdi-account-group'"></span>
+              {{ getIdentityName(row.item) || '-' }}
             </div>
           </template>
           <template v-slot:cell(permissions)="row">
@@ -197,6 +235,7 @@ import { FlowTable, TaskPopper, ConfirmDialog, BWaitingBox } from '@cib/common-f
 import CellActionButton from '@/components/common-components/CellActionButton.vue'
 import WarningBox from '@/components/common-components/WarningBox.vue'
 import SearchInput from '@/components/common-components/SearchInput.vue'
+import usersMixin from '@/mixins/usersMixin.js'
 
 // admin.types is deployment configuration and has carried its ids as strings, while the engine
 // models the type as an int. Numbering them here keeps the type a number everywhere below.
@@ -212,6 +251,7 @@ const ALL_USERS = '*'
 export default {
   name: 'AdminAuthorizationsTable',
   components: { FlowTable, TaskPopper, BWaitingBox, ConfirmDialog, CellActionButton, WarningBox, SearchInput },
+  mixins: [usersMixin],
   data: function () {
     return {
       selected: [],
@@ -256,17 +296,18 @@ export default {
       const baseFields = [
         { label: 'admin.authorizations.type', key: 'type' },
         { label: 'admin.authorizations.userIdGroupId', key: 'userIdGroupId' },
+        { label: 'admin.authorizations.userNameGroupName', key: 'userNameGroupName', sortable: false },
         { label: 'admin.authorizations.permissions', key: 'permissions' },
         { label: 'admin.authorizations.resourceId', key: 'resourceId' },
         { label: 'admin.authorizations.actions', key: 'actions', class: 'text-center', sortable: false,
           thClass: 'justify-content-center', tdClass: 'justify-content-center py-0' }
       ]
       if (hasNameField)
-        baseFields.splice(3, 0, { label: 'admin.authorizations.name', key: 'name', class: 'col-2' })
+        baseFields.splice(4, 0, { label: 'admin.authorizations.name', key: 'name', class: 'col-2' })
 
       const colSizes = hasNameField ?
-        ['col-1', 'col-2', 'col-2', 'col-3', 'col-3', 'col-1 text-center'] :
-        ['col-1', 'col-3', 'col-4', 'col-3', 'col-1 text-center']
+        ['col-1', 'col-2', 'col-3', 'col-2', 'col-2', 'col-1 text-center'] :
+        ['col-1', 'col-2', 'col-3', 'col-2', 'col-3', 'col-1 text-center']
       baseFields.forEach((field, index) => {
         field.class = colSizes[index]
       })
@@ -291,6 +332,19 @@ export default {
     }
   },
   methods: {
+    resolveIdentityNames: function (authorizations) {
+      this.$store.dispatch('addUsersByIds', authorizations.map(a => a.userId).filter(id => id !== ALL_USERS))
+      this.$store.dispatch('addGroupsByIds', authorizations.map(a => a.groupId))
+    },
+    // Empty when there is no name, the ID is already shown in the column next to it.
+    getIdentityName: function ({ userId, groupId }) {
+      if (userId != null) {
+        const name = this.getDisplayName(userId)
+        //return name === userId ? '' : name
+        return name
+      }
+      return this.$store.state.group.groupIdMap[groupId]?.name || ''
+    },
     loadAuthorizations: debounce(800, function (resourceTypeId, showMore = false) {
       AdminService.findAuthorizations({
           resourceType: resourceTypeId,
@@ -310,6 +364,7 @@ export default {
               if (filter) authorization.name = filter.name
             })
           }
+          this.resolveIdentityNames(response)
           this.loading = false
         })
     }),
@@ -427,6 +482,7 @@ export default {
         return
       }
 
+      this.resolveIdentityNames([authorization])
       return this.persistAuthorization(authorization, convertedToGlobal)
     },
     hasConflictingGlobal: function (authorization) {
@@ -529,6 +585,7 @@ export default {
           ))
         )
         this.authorizations = authorizations
+        this.resolveIdentityNames(authorizations)
         this.loading = false
       })
     }),

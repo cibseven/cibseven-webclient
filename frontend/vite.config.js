@@ -19,12 +19,12 @@
 import { fileURLToPath, URL } from 'node:url'
 import path from 'node:path'
 
-import { defineConfig } from 'vite'
+import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { pluginRuntimeImportMap } from './src/plugins/pluginImportMap.js'
 
-const backendUrl = 'http://localhost:8080/webapp'
+const backendUrl = 'http://localhost:8083'
 
 // Detect build mode
 /* eslint-disable no-undef */
@@ -49,7 +49,7 @@ export default defineConfig({
     pluginRuntimeImportMap(pluginRuntimeUrl)
   ],
   resolve: {
-    dedupe: ['bootstrap'],
+    dedupe: ['bootstrap', 'vue', 'vue-i18n', 'vue-router'],
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       vue: 'vue/dist/vue.esm-bundler.js',
@@ -66,6 +66,10 @@ export default defineConfig({
     }
   },
   server: {
+    // Local only: the file:-linked packages live outside this project, ?inline imports need them allowed
+    fs: {
+      allow: [searchForWorkspaceRoot(process.cwd()), '../../cibseven-modeler', '../../cib-common-frontend'],
+    },
     proxy: {
       '/info': {
         target: backendUrl,

@@ -382,7 +382,7 @@ public class UserProvider extends SevenProviderBase implements IUserProvider {
 
 	@Override
 	public Collection<UserGroup> findGroups(Optional<String> id, Optional<String> name, Optional<String> nameLike, Optional<String> type, 
-			Optional<String> member, Optional<String> memberOfTenant, Optional<String> sortBy, Optional<String> sortOrder, Optional<String> firstResult,
+			Optional<String> member, Optional<String> memberOfTenant, Optional<String> idIn, Optional<String> sortBy, Optional<String> sortOrder, Optional<String> firstResult,
 			Optional<String> maxResults, CIBUser user) {
 		String url = getEngineRestUrl(user) + "/group";
 		
@@ -398,11 +398,13 @@ public class UserProvider extends SevenProviderBase implements IUserProvider {
 			}
 		}
 
+		
 		param += addQueryParameter(param, "id", id, true);
 		param += addQueryParameter(param, "name", name, true);
 		param += addQueryParameter(param, "type", type, true);
 		param += addQueryParameter(param, "member", member, true);
 		param += addQueryParameter(param, "memberOfTenant", memberOfTenant, true);
+		param += addQueryParameter(param, "idIn", idIn, true);
 		param += addQueryParameter(param, "sortBy", sortBy, true);
 		param += addQueryParameter(param, "sortOrder", sortOrder, true);
 		param += addQueryParameter(param, "firstResult", firstResult, true);
@@ -413,6 +415,13 @@ public class UserProvider extends SevenProviderBase implements IUserProvider {
 		return Arrays.asList(((ResponseEntity<UserGroup[]>) doGet(url, UserGroup[].class, user, true)).getBody());
 	}
 
+	@Override
+	public Collection<UserGroup> findGroups(Optional<String> id, Optional<String> name, Optional<String> nameLike, Optional<String> type,
+			Optional<String> member, Optional<String> memberOfTenant, Optional<String> sortBy, Optional<String> sortOrder,
+			Optional<String> firstResult, Optional<String> maxResults, CIBUser user) {
+		return findGroups(id, name, nameLike, type, member, memberOfTenant, Optional.empty(), sortBy, sortOrder, firstResult, maxResults, user);
+	}
+	
 	@Override
 	public void createGroup(UserGroup group, CIBUser user) {
 		String url = getEngineRestUrl(user) + "/group/create";

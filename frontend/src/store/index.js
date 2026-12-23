@@ -21,6 +21,7 @@ import ProcessStore from './ProcessStore.js'
 import FilterStore from './FilterStore.js'
 import AdvancedSearchStore from './AdvancedSearchStore.js'
 import UserStore from './UserStore.js'
+import GroupStore from '@/store/GroupStore.js'
 import DecisionStore from './DecisionStore.js'
 import ActivityStore from './ActivityStore.js'
 import BatchStore from './BatchStore.js'
@@ -41,6 +42,7 @@ export const modules = {
   filter: FilterStore,
   advancedSearch: AdvancedSearchStore,
   user: UserStore,
+  group: GroupStore,
   decision: DecisionStore,
   activity: ActivityStore,
   batch: BatchStore,
