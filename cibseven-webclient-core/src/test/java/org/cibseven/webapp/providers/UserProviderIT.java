@@ -81,6 +81,16 @@ public class UserProviderIT extends BaseHelper {
         // The provider is a context-scoped singleton: without this, what one test remembered about the
         // self endpoint would decide which path the next one takes.
         selfAuthorizationEndpointUnsupported().clear();
+        // A user without an engine reaches the default engine of the main engine-rest, which the engine
+        // provider keeps for a while. Known up front, the engines are not listed first, and every test starts from the same one.
+        mainDefaultEngine("default");
+    }
+
+    /** null: not known yet, so the first request without an engine lists the engines. */
+    private void mainDefaultEngine(String engineId) {
+        engineProvider.clock = () -> 0L;
+        ReflectionTestUtils.setField(engineProvider, "mainDefault",
+                engineId == null ? null : new EngineProvider.MainDefault(engineId, 0L));
     }
 
     @SuppressWarnings("unchecked")
@@ -91,6 +101,9 @@ public class UserProviderIT extends BaseHelper {
     @AfterEach
     void tearDown() throws Exception {
         mockWebServer.shutdown();
+        // The engine provider is a context-scoped singleton: leave it with the real clock and nothing kept.
+        mainDefaultEngine(null);
+        engineProvider.clock = System::currentTimeMillis;
     }
 
     @Test
@@ -467,6 +480,25 @@ public class UserProviderIT extends BaseHelper {
         List<String> paths = recordedPaths(2);
         assertThat(paths.get(0)).startsWith("/engine-rest/engine/other/authorization/check?");
         assertThat(paths.get(1)).isEqualTo("/engine-rest/engine/other/configuration");
+    }
+
+    /**
+     * Without an engine named "default" the base path reaches no engine. A user without an engine is
+     * checked on the default engine of the main engine-rest, and its configuration is read from that engine too.
+     */
+    @Test
+    void testIsUserAuthorizedWithoutEngineAsksTheMainDefaultEngine() throws Exception {
+        mainDefaultEngine(null);
+        enqueueJson(200, "[{\"name\":\"beta\"},{\"name\":\"alpha\"}]");
+        enqueueNotAuthenticated();
+        enqueueJson(200, "{\"authorizationEnabled\":false}");
+
+        assertThat(userProvider.isUserAuthorized(getCibUser(), 0, "modeler", "ACCESS")).isTrue();
+
+        List<String> paths = recordedPaths(3);
+        assertThat(paths.get(0)).isEqualTo("/engine-rest/engine");
+        assertThat(paths.get(1)).startsWith("/engine-rest/engine/alpha/authorization/check?");
+        assertThat(paths.get(2)).isEqualTo("/engine-rest/engine/alpha/configuration");
     }
 
     /** With authorization enabled nothing can be decided without the engine's authentication: say so. */

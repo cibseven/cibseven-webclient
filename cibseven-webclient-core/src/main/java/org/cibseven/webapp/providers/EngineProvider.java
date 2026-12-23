@@ -16,10 +16,12 @@
  */
 package org.cibseven.webapp.providers;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.LongSupplier;
 
 import org.cibseven.webapp.config.EngineRestProperties;
 import org.cibseven.webapp.config.EngineRestSource;
@@ -45,60 +47,30 @@ public class EngineProvider extends SevenProviderBase implements IEngineProvider
 
 	private static final String ENGINE_SUB_PATH = "/engine";
 
+	/** How long the default engine of the main engine-rest is kept, so that one named "default" deployed later is found. */
+	static final long MAIN_DEFAULT_KEPT_MILLIS = Duration.ofMinutes(1).toMillis();
+	/** How long it is kept when no engine was found, so that an engine-rest that is down is not listed for every request. */
+	static final long NO_MAIN_DEFAULT_KEPT_MILLIS = Duration.ofSeconds(5).toMillis();
+
+	record MainDefault(String engineId, long readAt) {}
+
+	private volatile MainDefault mainDefault;
+
 	private String effectiveDefaultEngineName = null;
 
-	private String getNamedEngineRestUrl(String engine) {
-		String url = getEngineRestUrl();
-		if (engine != null && !engine.isEmpty()) {
-			// Parse engine ID format: "url|path|engineName"
-			if (IEngineProvider.isExternalEngine(engine)) {
-				String[] parts = engine.split("\\|", 3);
-				if (parts.length == 3) {
-					url = getConfiguredEngineRestUrl(parts[0], parts[1]);
-					// Same rule as getEngineRestUrl(user), so both address the same engine of that server
-					if (!"default".equals(parts[2])) {
-						url += ENGINE_SUB_PATH + "/" + parts[2];
-					}
-				} else {
-					log.warn("Invalid engine ID format: {}, expected 'url|path|engineName'", engine);
-				}
-			}
-			else if (!IEngineProvider.isNamedDefaultEngine(engine)) {
-				// A specifically named engine (other than "default") lives at /engine/{name}.
-				// The engine named "default" lives at the base /engine path.
-				url += ENGINE_SUB_PATH + "/" + engine;
-			}
-		}
-		return url;
+	LongSupplier clock = System::currentTimeMillis;
+
+	/** This provider knows the engines itself, also when it is built by hand. */
+	@Override
+	protected IEngineProvider getEngineProviderForDefault() {
+		return this;
 	}
 
 	@Override
 	public Collection<Engine> getProcessEngineDefinitions() {
-		List<Engine> allEngines = new ArrayList<>();
-		
+		List<Engine> allEngines = new ArrayList<>(listMainEngines());
 		EngineRestProperties engineRestProperties = properties.getEngineRest();
-		String defaultUrl = engineRestProperties.getUrl();
-		String defaultPath = engineRestProperties.getPath();
-		String defaultDisplayName = engineRestProperties.getDisplayName();
-		String defaultTooltip = engineRestProperties.getTooltip();
-		
-		try {
-			String fullUrl = buildEngineRestUrl(defaultUrl, defaultPath) + ENGINE_SUB_PATH;
-			Engine[] defaultEngines = ((ResponseEntity<Engine[]>) doGet(fullUrl, Engine[].class, null, false)).getBody();
-			
-			if (defaultEngines != null) {
-				// Sort engines alphabetically by name within this source
-				Arrays.sort(defaultEngines, (e1, e2) -> e1.getName().compareToIgnoreCase(e2.getName()));
-				
-				for (Engine engine : defaultEngines) {
-					enrichEngine(engine, defaultUrl, defaultPath, defaultDisplayName, defaultTooltip, true);
-					allEngines.add(engine);
-				}
-			}
-		} catch (Exception e) {
-			log.warn("Failed to fetch engines from default URL: {}", e.getMessage());
-		}
-		
+
 		// Fetch engines from additional URLs
 		if (engineRestProperties.getAdditionalEngineRest() != null) {
 			for (EngineRestSource additional : engineRestProperties.getAdditionalEngineRest()) {
@@ -123,6 +95,29 @@ public class EngineProvider extends SevenProviderBase implements IEngineProvider
 		}
 		
 		return allEngines;
+	}
+
+	/** The engines of the main engine-rest, sorted by name; none if it cannot be listed. */
+	private List<Engine> listMainEngines() {
+		List<Engine> engines = new ArrayList<>();
+		EngineRestProperties engineRestProperties = properties.getEngineRest();
+		String defaultUrl = engineRestProperties.getUrl();
+		String defaultPath = engineRestProperties.getPath();
+		try {
+			String fullUrl = buildEngineRestUrl(defaultUrl, defaultPath) + ENGINE_SUB_PATH;
+			Engine[] defaultEngines = ((ResponseEntity<Engine[]>) doGet(fullUrl, Engine[].class, null, false)).getBody();
+			if (defaultEngines != null) {
+				// Sort engines alphabetically by name within this source
+				Arrays.sort(defaultEngines, (e1, e2) -> e1.getName().compareToIgnoreCase(e2.getName()));
+				for (Engine engine : defaultEngines) {
+					enrichEngine(engine, defaultUrl, defaultPath, engineRestProperties.getDisplayName(), engineRestProperties.getTooltip(), true);
+					engines.add(engine);
+				}
+			}
+		} catch (Exception e) {
+			log.warn("Failed to fetch engines from default URL: {}", e.getMessage());
+		}
+		return engines;
 	}
 	
 	/**
@@ -172,7 +167,7 @@ public class EngineProvider extends SevenProviderBase implements IEngineProvider
 	@Override
 	@Nullable
 	public EngineConfiguration getEngineConfiguration(String engineId) {
-		String url = getNamedEngineRestUrl(engineId) + "/configuration";
+		String url = getEngineRestUrlForEngine(engineId) + "/configuration";
 		try {
 			return doGet(url, EngineConfiguration.class, null, false).getBody();
 		} catch (RestClientException e) {
@@ -225,15 +220,31 @@ public class EngineProvider extends SevenProviderBase implements IEngineProvider
 		return effectiveDefaultEngineName;
 	}
 
+	/**
+	 * Lists only the main engine-rest, so a slow or unreachable other server does not hold up requests.
+	 * Listed again once kept long enough: it decides where requests without an engine go, so an engine
+	 * named "default" deployed later, or an engine-rest that is back, must be found.
+	 */
+	@Override
+	public String getMainDefaultEngineId() {
+		long now = clock.getAsLong();
+		MainDefault known = mainDefault;
+		if (known == null || now - known.readAt() >= (known.engineId() != null ? MAIN_DEFAULT_KEPT_MILLIS : NO_MAIN_DEFAULT_KEPT_MILLIS)) {
+			known = new MainDefault(IEngineProvider.effectiveDefaultEngineId(listMainEngines()), now);
+			mainDefault = known;
+		}
+		return known.engineId();
+	}
+
 	@Override
 	public Boolean requiresSetup(String engineId) {
-		String url = getNamedEngineRestUrl(engineId) + "/setup/status";
+		String url = getEngineRestUrlForEngine(engineId) + "/setup/status";
 		return doGet(url, Boolean.class, null, false).getBody();
 	}
 
 	@Override
 	public void createSetupUser(NewUser user, String engineId) throws InvalidUserIdException {
-		String url = getNamedEngineRestUrl(engineId) + "/setup/user/create";
+		String url = getEngineRestUrlForEngine(engineId) + "/setup/user/create";
 		try {
 			//	A JSON object with the following properties:
 			//	Name 	Type 	Description

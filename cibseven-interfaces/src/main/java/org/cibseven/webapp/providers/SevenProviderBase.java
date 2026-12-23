@@ -80,6 +80,7 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.util.UriUtils;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.MultiValueMap;
 
@@ -104,41 +105,70 @@ public abstract class SevenProviderBase {
 	@Lazy
 	protected BaseUserProvider<? extends StandardLogin> baseUserProvider;
 
+	/** Finds the default engine of the main engine-rest; not set in a provider built by hand. */
+	@Autowired
+	private ObjectProvider<IEngineProvider> engineProviders;
+
 	/**
-	 * Constructs the full engine REST base URL using the engine ID from the user object.
-	 * The engine ID format is "{url}|{path}|{engineName}".
-	 * Example: "http://localhost:8080|/engine-rest|default"
-	 * 
+	 * The engine REST URL of the user's engine, see {@link #getEngineRestUrlForEngine(String)}.
+	 *
 	 * @param user the user object containing the engine ID
 	 * @return the complete engine REST URL
 	 */
 	protected String getEngineRestUrl(CIBUser user) {
-		String engineId = user != null ? user.getEngine() : null;
-		
-		if (engineId != null && !engineId.isEmpty() && engineId.contains("|")) {
-			// Parse the engine ID format: "url|path|engineName"
-			String[] parts = engineId.split("\\|", 3);
-			if (parts.length == 3) {
-				String restUrl = getConfiguredEngineRestUrl(parts[0], parts[1]);
-				String engineName = parts[2];
+		return getEngineRestUrlForEngine(user != null ? user.getEngine() : null);
+	}
 
-				// Always use base engine REST URL for "default" engine (without /engine/default suffix)
-				if ("default".equals(engineName)) {
-					return restUrl;
-				}
-
-				return restUrl + "/engine/" + engineName;
-			}
+	/**
+	 * The engine REST URL of an engine id: an engine name of the main engine-rest, or
+	 * {@code url|path|engineName} for an engine of a configured engine-rest server, e.g.
+	 * {@code http://localhost:8080|/engine-rest|default}. The engine named exactly "default" is served
+	 * at the base path, every other engine under {@code /engine/{name}}. A missing id is first resolved
+	 * to the effective default engine, see {@link #resolveEngineId(String)}.
+	 *
+	 * @throws UnknownEngineException if the id names an engine-rest server that is not configured
+	 */
+	protected String getEngineRestUrlForEngine(String engineId) {
+		String engine = resolveEngineId(engineId);
+		if (IEngineProvider.isEngineUnspecified(engine)) {
+			return getEngineRestUrl();
 		}
-
-		// Fall back to default configuration (for legacy engine names or when no engine specified)
-		// Only use legacy format if engineId doesn't contain pipe (avoid treating malformed pipe format as legacy)
-		if (engineId != null && !engineId.isEmpty() && !"default".equals(engineId) && !engineId.contains("|")) {
-			// Legacy format - just use the engine name directly
-			return getEngineRestUrl() + "/engine/" + engineId;
+		if (!IEngineProvider.isExternalEngine(engine)) {
+			return engineUrl(getEngineRestUrl(), engine);
 		}
+		String[] parts = engine.split("\\|", 3);
+		if (parts.length != 3) {
+			log.warn("Invalid engine ID format, expected 'url|path|engineName'");
+			return getEngineRestUrl();
+		}
+		return engineUrl(getConfiguredEngineRestUrl(parts[0], parts[1]), parts[2]);
+	}
 
-		return getEngineRestUrl();
+	private static String engineUrl(String engineRestUrl, String engineName) {
+		return IEngineProvider.isNamedDefaultEngine(engineName) ? engineRestUrl : engineRestUrl + "/engine/" + engineName;
+	}
+
+	/**
+	 * A missing engine id resolves to the default engine of the main engine-rest: its engine named
+	 * "default", otherwise its first one. The base path serves only an engine named "default", so
+	 * without one a request would reach no engine.
+	 * <p>
+	 * A request without an engine stays on the main engine-rest, as other code such as the embedded
+	 * form URL assumes; the other engine-rest servers are not asked. Without an engine provider, or
+	 * when the main engine-rest lists no engine, the id stays missing and the request goes to the base path.
+	 */
+	protected String resolveEngineId(String engineId) {
+		if (!IEngineProvider.isEngineUnspecified(engineId)) {
+			return engineId;
+		}
+		IEngineProvider engineProvider = getEngineProviderForDefault();
+		String mainDefault = engineProvider != null ? engineProvider.getMainDefaultEngineId() : null;
+		return mainDefault != null && !IEngineProvider.isExternalEngine(mainDefault) ? mainDefault : engineId;
+	}
+
+	/** The engine provider that knows the default engine, or null if there is none or more than one. */
+	protected IEngineProvider getEngineProviderForDefault() {
+		return engineProviders != null ? engineProviders.getIfUnique() : null;
 	}
 
 	/**
