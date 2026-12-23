@@ -1,6 +1,6 @@
 #!groovy
 
-@Library('cib-pipeline-library') _
+@Library('cib-pipeline-library@5.0.0') _
 
 import de.cib.pipeline.library.Constants
 import de.cib.pipeline.library.kubernetes.BuildPodCreator
@@ -12,7 +12,7 @@ import groovy.transform.Field
 @Field Map pipelineParams = [
     pom: ConstantsInternal.DEFAULT_MAVEN_POM_PATH,
     mvnContainerName: Constants.MAVEN_JDK_21_CONTAINER,
-	office365WebhookId: Constants.OFFICE_365_CIBSEVEN_WEBHOOK_ID,
+    notificationUrl: Constants.NOTIFICATION_URL_CIBSEVEN,
     primaryBranch: 'main',
     dependencyTrackSynchronous: true,
     uiParamPresets: [:],
@@ -151,11 +151,9 @@ pipeline {
     }
 
     stages {
-        stage('Print Settings & Checkout') {
+        stage('Initialize') {
             steps {
                 script {
-                    printSettings()
-
                     def pom = readMavenPom file: pipelineParams.pom
 
                     // for overlays often no groupId is set as the parent groupId is used
@@ -652,21 +650,21 @@ pipeline {
                 echo '✅ Build successful'
                 if (params.RELEASE_BUILD == true) {
                     notifyResult(
-                        office365WebhookId: pipelineParams.office365WebhookId,
+                        url: pipelineParams.notificationUrl,
                         message: "Application was successfully released with version ${mavenProjectInformation.version}"
                     )
                 }
 
 				if (params.RELEASE_BPM_SDK) {
 					notifyResult(
-                        office365WebhookId: pipelineParams.office365WebhookId,
+                        url: pipelineParams.notificationUrl,
                         message: "✅ bpm-sdk was successfully released to artifacts.cibseven.org with version ${mavenProjectInformation.version}"
                     )
 				}
 
 				if (params.RELEASE_CIBSEVEN_COMPONENTS) {
 					notifyResult(
-                        office365WebhookId: pipelineParams.office365WebhookId,
+                        url: pipelineParams.notificationUrl,
                         message: "✅ cibseven-components was successfully released to artifacts.cibseven.org with version ${mavenProjectInformation.version}"
                     )
 				}
@@ -685,7 +683,7 @@ pipeline {
                 echo '❌ Build failed'
                 if (env.BRANCH_NAME == pipelineParams.primaryBranch) {
                     notifyResult(
-                        office365WebhookId: pipelineParams.office365WebhookId,
+                        url: pipelineParams.notificationUrl,
                         message: "❌ Build failed on main branch. Access build info at ${env.BUILD_URL}"
                     )
                 }
@@ -697,7 +695,7 @@ pipeline {
                 echo '✅ Previous issues fixed'
                 if (env.BRANCH_NAME == pipelineParams.primaryBranch) {
                     notifyResult(
-                        office365WebhookId: pipelineParams.office365WebhookId,
+                        url: pipelineParams.notificationUrl,
                         message: "✅ Previous issues on main branch fixed. Access build info at ${env.BUILD_URL}"
                     )
                 }
