@@ -18,7 +18,7 @@
 -->
 <template>
   <div class="h-100 d-flex flex-column">
-    <CIBHeaderFlow v-if="$root.header === 'true'" ref="headerFlow" class="flex-shrink-0" :languages="$root.config.supportedLanguages.sort()" :user="$root.user"
+    <CIBHeaderFlow v-if="$root.header === 'true'" ref="headerFlow" class="flex-shrink-0" :languages="sortedLanguages" :user="$root.user"
       :nav-clusters="navClusters" :utility-clusters="utilityClusters" :user-items="userMenuItems"
       @logout="logout" @select="onHeaderSelect">
       <div class="me-auto d-flex flex-row overflow-hidden" style="min-height: 38px;">
@@ -127,6 +127,10 @@ export default {
     }
   },
   computed: {
+    // A sorted copy: the configured order decides which language is the fallback (see resolveLanguage)
+    sortedLanguages() {
+      return [...this.$root.config.supportedLanguages].sort()
+    },
     productName() {
       return this.$root.config.productNamePageTitle || this.$t('login.productName')
     },

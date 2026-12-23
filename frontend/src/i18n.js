@@ -172,9 +172,24 @@ const setLanguage = function(language) {
   moment.locale(language)
 }
 
+const fallbackLanguage = 'en'
+
+/**
+ * The language to use when `lang` is asked for: `lang` itself if it is supported, otherwise
+ * English, and without English the first configured language. Also used by the enterprise
+ * edition, which switches languages its own way.
+ *
+ * @param {{ supportedLanguages: string[] }} config
+ * @param {string} lang
+ * @returns {string}
+ */
+const resolveLanguage = function({ supportedLanguages }, lang) {
+  return [lang, fallbackLanguage].find(language => supportedLanguages.includes(language)) ?? supportedLanguages[0]
+}
+
 const loadedLanguages = []
 const switchLanguage = async function(config, lang) {
-  const language = config.supportedLanguages.includes(lang) ? lang : config.supportedLanguages[0]
+  const language = resolveLanguage(config, lang)
 
   if (loadedLanguages.includes(language)) {
     setLanguage(language)
@@ -197,6 +212,7 @@ export {
   switchLanguage,
   loadTranslations,
   registerTranslationLoader,
+  resolveLanguage,
   setLanguage,
   translationSources
 }

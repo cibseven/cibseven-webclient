@@ -17,7 +17,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mergeLocaleMessage } from '@cib/common-frontend'
-import { i18n, switchLanguage, registerTranslationLoader, loadTranslations, translationSources } from '@/i18n'
+import { i18n, switchLanguage, resolveLanguage, registerTranslationLoader, loadTranslations, translationSources } from '@/i18n'
 
 vi.mock('@/globals.js', () => ({
   // Every optional translation file is absent, which the loaders treat as normal
@@ -28,6 +28,17 @@ vi.mock('@/globals.js', () => ({
 vi.mock('@cib/common-frontend', () => ({ mergeLocaleMessage: vi.fn() }))
 
 const config = { supportedLanguages: ['en', 'de', 'es'] }
+
+describe('resolveLanguage', () => {
+  it.each([
+    ['a supported language', ['de', 'en', 'es'], 'es', 'es'],
+    ['English for an unsupported language', ['de', 'en', 'es'], 'fr', 'en'],
+    ['the first configured language when English is not supported either', ['es', 'de'], 'fr', 'es'],
+    ['English when no language is given', ['de', 'en'], undefined, 'en']
+  ])('returns %s', (_, supportedLanguages, lang, expected) => {
+    expect(resolveLanguage({ supportedLanguages }, lang)).toBe(expected)
+  })
+})
 
 describe('loadTranslations', () => {
   /**
@@ -168,5 +179,18 @@ describe('registerTranslationLoader', () => {
 
     expect(error).toHaveBeenCalled()
     error.mockRestore()
+  })
+})
+
+// Last: the languages switched to here stay loaded, and the tests above need some of them unloaded
+describe('switchLanguage', () => {
+  it.each([
+    [['de', 'en', 'es'], 'en'],
+    [['es', 'de'], 'es']
+  ])('activates and stores the fallback of %j for an unsupported language', async (supportedLanguages, expected) => {
+    await expect(switchLanguage({ supportedLanguages }, 'fr')).resolves.toBe(expected)
+
+    expect(i18n.global.locale).toBe(expected)
+    expect(localStorage.getItem('language')).toBe(expected)
   })
 })
