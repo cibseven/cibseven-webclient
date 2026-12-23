@@ -241,7 +241,7 @@
 	"notifications": {
 		"tasks": {
 			"enabled": false,
-			"interval": 0
+			"interval": 30000
 		}
 	},
 	"filtersSearch": false,
@@ -312,5 +312,11 @@
 			{ "name": "Call Activity", "type": "bpmn:CallActivity", "color": "#059DBB" }
 		],
 		"filterBpmnOpacity": "0.4"
+	},
+	"deepLinks": {
+		"processDefinition": [],
+		"processInstance": [],
+		"decisionDefinition": [],
+		"decisionInstance": []
 	}
 }

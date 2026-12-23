@@ -15,16 +15,78 @@
  *  limitations under the License.
  */
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { applyConfigDefaults, isModelerEnabled } from '@/utils/config.js'
+
+// Read from disk, not through the module under test, so the comparison does not depend on how it loads the file
+// eslint-disable-next-line no-undef
+const shippedConfig = () => JSON.parse(readFileSync(resolve(__dirname, '../../../public/config.json'), 'utf-8'))
 
 describe('config utility', () => {
   describe('applyConfigDefaults', () => {
-    it('should return the default configuration when no config is given', () => {
-      const config = applyConfigDefaults()
-      expect(config.theme).toBe('cib')
-      expect(config.supportedLanguages).toEqual(['en'])
-      expect(config.permissions.tasklist).toEqual({ application: ['ACCESS'] })
-      expect(config.deepLinks).toEqual({
+    it.each([
+      ['no config', []],
+      ['an empty object', [{}]],
+      ['null', [null]]
+    ])('should return the shipped config.json for %s', (_, configs) => {
+      expect(applyConfigDefaults(...configs)).toEqual(shippedConfig())
+    })
+
+    // The shipped file used to differ from a second list of defaults in the code, so a partial
+    // config.json lost these keys or got other values than the shipped one
+    it.each([
+      ['maxTaskResults', 20],
+      ['pauseButtonTime', 5000],
+      ['filtersSearch', false],
+      ['supportedLanguages', ['de', 'en', 'es', 'ua', 'ru']]
+    ])('should take %s from the shipped config.json when the loaded one leaves it out', (key, value) => {
+      expect(applyConfigDefaults({ taskListTime: '0' })[key]).toEqual(value)
+    })
+
+    it('should give a config.json that sets a single key the shipped configuration with that key changed', () => {
+      const expected = shippedConfig()
+      expected.layout.showChat = false
+      expect(applyConfigDefaults({ layout: { showChat: false } })).toEqual(expected)
+    })
+
+    it('should merge several configurations in order, the last one winning', () => {
+      const config = applyConfigDefaults(
+        { layout: { showTaskDetailsSidebar: true, showChat: false }, embedderOnly: 'kept' },
+        { layout: { showChat: true } }
+      )
+      expect(config.layout.showTaskDetailsSidebar).toBe(true)
+      expect(config.layout.showChat).toBe(true)
+      expect(config.layout.showBusinessKey).toBe(true)
+      expect(config.embedderOnly).toBe('kept')
+    })
+
+    it('should skip a missing configuration between others', () => {
+      const config = applyConfigDefaults({ taskListTime: '1000' }, undefined)
+      expect(config.taskListTime).toBe('1000')
+    })
+
+    it('should not let an in-place change of a result reach the next one', () => {
+      const first = applyConfigDefaults()
+      first.supportedLanguages.sort()
+      first.supportedLanguages.push('fr')
+      first.layout.showChat = false
+      const second = applyConfigDefaults()
+      expect(second.supportedLanguages).toEqual(['de', 'en', 'es', 'ua', 'ru'])
+      expect(second.layout.showChat).toBe(true)
+    })
+
+    it('should not take the theme from the defaults, as the backend sends it', () => {
+      expect(applyConfigDefaults()).not.toHaveProperty('theme')
+    })
+
+    it('should poll for new tasks every 30 seconds once task notifications are enabled', () => {
+      expect(applyConfigDefaults({ notifications: { tasks: { enabled: true } } }).notifications.tasks)
+        .toEqual({ enabled: true, interval: 30000 })
+    })
+
+    it('should start with empty deepLinks', () => {
+      expect(applyConfigDefaults().deepLinks).toEqual({
         processDefinition: [],
         processInstance: [],
         decisionDefinition: [],
@@ -40,16 +102,10 @@ describe('config utility', () => {
       expect(config.deepLinks.decisionInstance).toEqual([])
     })
 
-    it('should return the default configuration for an empty object', () => {
-      const config = applyConfigDefaults({})
-      expect(config.theme).toBe('cib')
-      expect(config.taskListTime).toBe('30000')
-    })
-
     it('should override a top-level primitive value', () => {
-      const config = applyConfigDefaults({ theme: 'dark' })
-      expect(config.theme).toBe('dark')
-      expect(config.taskListTime).toBe('30000')
+      const config = applyConfigDefaults({ taskListTime: '0' })
+      expect(config.taskListTime).toBe('0')
+      expect(config.warnOnDueExpirationIn).toBe(48)
     })
 
     it('should deep merge nested objects, preserving untouched sibling keys', () => {
@@ -72,7 +128,7 @@ describe('config utility', () => {
       expect(config.taskFilter.advancedSearch).toEqual({
         modalEnabled: false,
         filterEnabled: false,
-        criteriaKeys: [],
+        criteriaKeys: ['processVariables'],
         processVariables: []
       })
     })
@@ -90,7 +146,7 @@ describe('config utility', () => {
     it('should add keys that are not present in the default configuration', () => {
       const config = applyConfigDefaults({ customFeature: { enabled: true } })
       expect(config.customFeature).toEqual({ enabled: true })
-      expect(config.theme).toBe('cib')
+      expect(config.taskListTime).toBe('30000')
     })
 
     it('should not mutate the default configuration across calls', () => {
