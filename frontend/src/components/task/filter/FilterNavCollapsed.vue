@@ -45,6 +45,7 @@
 </template>
 
 <script>
+import { setEngineItem } from '@/utils/engineStorage.js'
 export default {
   name: 'FilterNavCollapsed',
   props: { leftOpen: Boolean },
@@ -115,7 +116,7 @@ export default {
       if (selectedFilter) {
         this.$store.state.filter.selected = selectedFilter
         this.$emit('selected-filter', selectedFilter.id)
-        localStorage.setItem('filter', JSON.stringify(selectedFilter))
+        setEngineItem('filter', JSON.stringify(selectedFilter))
         const path = '/seven/auth/tasks/' + selectedFilter.id +
           (this.$route.params.taskId ? '/' + this.$route.params.taskId : '')
         if (this.$route.path !== path) this.$router.replace(path)

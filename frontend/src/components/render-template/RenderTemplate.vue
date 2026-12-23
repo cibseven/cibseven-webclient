@@ -74,6 +74,7 @@ import { TaskService } from '@/services.js'
 import IconButton from '@/components/forms/IconButton.vue'
 import { SuccessAlert, BWaitingBox } from '@cib/common-frontend'
 import { ENGINE_STORAGE_KEY } from '@/constants.js'
+import { setEngineItem } from '@/utils/engineStorage.js'
 import TaskVariables from '@/components/render-template/TaskVariables.vue'
 import { getIframeContext, findAndScroll } from '@/utils/iframe.js'
 
@@ -284,7 +285,7 @@ export default {
       })
       if (selectedFilter) {
         this.$store.state.filter.selected = selectedFilter
-        localStorage.setItem('filter', JSON.stringify(selectedFilter))
+        setEngineItem('filter', JSON.stringify(selectedFilter))
         const path = '/seven/auth/tasks/' + selectedFilter.id +
           (this.$route.params.taskId ? '/' + this.$route.params.taskId : '')
         if (this.$route.path !== path) this.$router.replace(path)

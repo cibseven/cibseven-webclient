@@ -105,6 +105,7 @@ import { formatDate } from '@/utils/dates.js'
 import { mapActions } from 'vuex'
 
 import { TaskPool } from "@/taskpool.js"
+import { getEngineItem, setEngineItem, removeEngineItem } from '@/utils/engineStorage.js'
 import SearchInput from '@/components/common-components/SearchInput.vue'
 
 const MIN_TASKNUMBER_INTERVAL = 10000
@@ -222,19 +223,13 @@ export default {
         let selectedFilter = this.$store.state.filter.list.find(f => {
           return f.id === filter.id
         })
-        if (!selectedFilter ) {
-          try {
-            //Use of '*' as special character when we don't specify the filter on a link
-            selectedFilter = (!this.$route.params.filterId || this.$route.params.filterId === '*') && localStorage.getItem('filter') ?
-              JSON.parse(localStorage.getItem('filter')) : selectedFilter
-          } catch(error) {
-            console.error('Filter format wrong: corrected')
-            console.error(error)
-          }
+        // Use of '*' as special character when we don't specify the filter on a link
+        if (!selectedFilter && (!this.$route.params.filterId || this.$route.params.filterId === '*')) {
+          selectedFilter = this.storedFilter()
         }
         this.$store.state.filter.selected = selectedFilter || this.$store.state.filter.list[0]
         this.$emit('selected-filter', this.$store.state.filter.selected.id)
-        localStorage.setItem('filter', JSON.stringify(this.$store.state.filter.selected))
+        setEngineItem('filter', JSON.stringify(this.$store.state.filter.selected))
         const filterId = this.$route.params.filterId === '*' ? '*' : this.$store.state.filter.selected.id
         const path = '/seven/auth/tasks/' + filterId + (taskId ? '/' + taskId : '')
         if (this.$route.path !== path) {
@@ -244,6 +239,15 @@ export default {
         this.updateSelectedFilterTasksCountIfNeeded(false)
       } else {
         this.$emit('selected-filter', null)
+      }
+    },
+    // The filter last selected on this engine, taken from the list so an id of another engine is never used
+    storedFilter: function() {
+      try {
+        const stored = JSON.parse(getEngineItem('filter'))
+        return this.$store.state.filter.list.find(f => f.id === stored?.id)
+      } catch {
+        return undefined
       }
     },
     updateSelectedFilterTasksCountIfNeeded(newFilter) {
@@ -258,7 +262,8 @@ export default {
     deleteFilter: function() {
       this.$store.dispatch('deleteFilter', { filterId: this.workingFilter.id }).then(() => {
         this.$emit('filter-alert', { message: 'nav-bar.filters.msgFilterDeleted', filter: this.workingFilter.name })
-        localStorage.removeItem('filter')
+        // Only the deleted filter is forgotten, not a selection the user still has
+        if (this.$store.state.filter.selected?.id === this.workingFilter.id) removeEngineItem('filter')
 		if (this.$store.state.filter.selected === this.workingFilter && this.$store.state.filter.list[0]) {
 			this.selectFilter(this.$store.state.filter.list[0])
 			this.workingFilter = {}

@@ -169,6 +169,7 @@ import { permissionsMixin } from '@/permissions.js'
 import CellActionButton from '@/components/common-components/CellActionButton.vue'
 import { FilterableSelect, FlowTable } from '@cib/common-frontend'
 import { dateExamples, isDateCriteriaKey, toEngineDate } from '@/utils/filterDates.js'
+import { setEngineItem } from '@/utils/engineStorage.js'
 
 const candidateOptions = ['candidateGroup', 'candidateGroupExpression',
   'candidateGroups', 'candidateGroupsExpression', 'candidateUser', 'candidateUserExpression']
@@ -332,7 +333,7 @@ export default {
           this.$emit('new-filter-tasks-count')
           this.$store.state.filter.selected = filter
           this.selectedFilterId = filter.id
-          localStorage.setItem('filter', JSON.stringify(this.$store.state.filter.selected))
+          setEngineItem('filter', JSON.stringify(this.$store.state.filter.selected))
         }, () => {
           this.$root.$refs.error.show({ type: 'filterSaveError' })
         })
