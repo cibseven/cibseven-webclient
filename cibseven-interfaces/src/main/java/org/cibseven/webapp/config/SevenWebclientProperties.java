@@ -156,6 +156,9 @@ public class SevenWebclientProperties {
 	/** Starting process instances. */
 	private StartProcess startProcess = new StartProcess();
 
+	/** Switching engines in the header menu "Engine". */
+	private EngineSwitch engineSwitch = new EngineSwitch();
+
 	/** Settings for the frameworks the webclient uses. */
 	private Custom custom = new Custom();
 
@@ -473,6 +476,19 @@ public class SevenWebclientProperties {
 		 * definition has no start form. Disabled by default to keep the instant start.
 		 */
 		private boolean defaultFormEnabled = false;
+	}
+
+	@Data
+	public static class EngineSwitch {
+		/**
+		 * The page shown after the user switches engines. keep: the same page on the other engine where
+		 * it makes sense there; a page of an object of the previous engine falls back to its list or to
+		 * the start page. start: always the start page (Home, or the start page chosen in the user's
+		 * preferences).
+		 */
+		private Navigation navigation = Navigation.KEEP;
+
+		public enum Navigation { KEEP, START }
 	}
 
 	@Data
