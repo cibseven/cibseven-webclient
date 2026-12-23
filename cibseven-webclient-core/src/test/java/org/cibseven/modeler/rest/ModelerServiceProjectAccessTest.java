@@ -355,6 +355,67 @@ class ModelerServiceProjectAccessTest {
 		verify(diagrams, never()).findByName(any());
 	}
 
+	/** The list shows the stored name, so a diagram an import replaces takes the name in the file. */
+	@Test
+	void anImportThatOverwritesTakesTheNameInTheFile() throws Exception {
+		ProcessDiagramEntity stored = diagramIn("sales");
+		stored.setName("Invoice old");
+		when(diagrams.findByProcessKeyInFolder("invoice", "sales")).thenReturn(stored);
+
+		service.createProcessFromFile(bpmnUpload("<bpmn:process id=\"invoice\" name=\"Invoice new\"/>"), true, "sales", request);
+
+		verify(diagrams).updateDiagram(stored);
+		assertThat(stored.getName()).isEqualTo("Invoice new");
+		assertThat(new String(stored.getDiagram())).contains("Invoice new");
+		assertThat(stored.getProcesskey()).isEqualTo("invoice");
+		assertThat(stored.getFolderId()).isEqualTo("sales");
+	}
+
+	/** A file whose process has no name leaves the name the diagram has. */
+	@Test
+	void anImportWithoutANameKeepsTheStoredOne() throws Exception {
+		ProcessDiagramEntity stored = diagramIn("sales");
+		stored.setName("Invoice");
+		when(diagrams.findByProcessKeyInFolder("invoice", "sales")).thenReturn(stored);
+
+		service.createProcessFromFile(bpmnUpload("<bpmn:process id=\"invoice\"/>"), true, "sales", request);
+
+		verify(diagrams).updateDiagram(stored);
+		assertThat(stored.getName()).isEqualTo("Invoice");
+	}
+
+	/** A decision table takes the name of its decision, as when it was first imported. */
+	@Test
+	void aDmnImportThatOverwritesTakesTheNameOfTheDecision() throws Exception {
+		ProcessDiagramEntity stored = diagramIn("sales");
+		stored.setProcesskey("rules");
+		stored.setType("dmn");
+		stored.setName("Rules old");
+		when(diagrams.findByProcessKeyInFolder("rules", "sales")).thenReturn(stored);
+		MultipartFile upload = mock(MultipartFile.class);
+		when(upload.getOriginalFilename()).thenReturn("rules.dmn");
+		when(upload.getBytes()).thenReturn(("<definitions xmlns=\"https://www.omg.org/spec/DMN/20191111/MODEL/\" id=\"defs\" name=\"Definitions\">"
+			+ "<decision id=\"rules\" name=\"Rules new\"/></definitions>").getBytes());
+		MultiValueMap<String, MultipartFile> file = new LinkedMultiValueMap<>();
+		file.add("file", upload);
+
+		service.createProcessFromFile(file, true, "sales", request);
+
+		verify(diagrams).updateDiagram(stored);
+		assertThat(stored.getName()).isEqualTo("Rules new");
+		assertThat(stored.getProcesskey()).isEqualTo("rules");
+	}
+
+	private MultiValueMap<String, MultipartFile> bpmnUpload(String process) throws Exception {
+		MultipartFile upload = mock(MultipartFile.class);
+		when(upload.getOriginalFilename()).thenReturn("invoice.bpmn");
+		when(upload.getBytes()).thenReturn(("<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\">"
+			+ process + "</bpmn:definitions>").getBytes());
+		MultiValueMap<String, MultipartFile> file = new LinkedMultiValueMap<>();
+		file.add("file", upload);
+		return file;
+	}
+
 	@Test
 	void readsAFormOnlyForWhoMayViewItsProject() {
 		formIn("claims");

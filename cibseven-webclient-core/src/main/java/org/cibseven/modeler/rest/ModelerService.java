@@ -297,6 +297,8 @@ public class ModelerService extends ModelerBaseService {
 					checked(user, artifactExists, Action.EDIT);
 					entity.setId(artifactExists.getId());
 					artifactExists.setDiagram(fileContent);
+					// The list shows the stored name, so it follows the file; a file without one keeps it
+					if (entity.getName() != null && !entity.getName().isBlank()) artifactExists.setName(entity.getName());
 					artifactExists.setUpdatedBy(user.getUserID());
 					return dbProcessDiagramProvider.updateDiagram(artifactExists);
 				}
